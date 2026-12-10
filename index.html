@@ -1,0 +1,968 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>UniTV Web Player - TV Box Edition</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- HLS.js leve para reprodução de streams .m3u8 em navegadores Android/TV Box -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* Otimizações críticas para TV Box (GPU Mali-400 / Rockchip rk322x):
+       Evita blur/backdrop-filter e sombras complexas para manter 60fps fluídos */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Destaque nítido de foco para Controle Remoto (D-Pad) */
+    .tv-focusable {
+      outline: none;
+      border: 3px solid transparent;
+      transition: transform 0.1s ease-out, border-color 0.1s ease-out, background-color 0.1s ease-out;
+    }
+
+    .tv-focusable:focus,
+    .tv-focusable.focused {
+      border-color: #38bdf8 !important;
+      background-color: #1e293b !important;
+      transform: scale(1.03);
+      z-index: 20;
+      box-shadow: 0 0 0 2px #090d16, 0 0 16px rgba(56, 189, 248, 0.55);
+    }
+
+    .nav-item.active {
+      background-color: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* Barra de rolagem discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+
+    /* Ajustes para modo Tela Cheia do Player */
+    #player-container.fullscreen-mode {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 50;
+      border-radius: 0;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col md:flex-row bg-[#090d16] text-slate-100">
+
+  <!-- NOTIFICAÇÃO TOAST (Substitui alert/confirm) -->
+  <div id="toast-box" class="fixed top-4 right-4 z-[100] hidden max-w-sm bg-slate-800 border-2 border-sky-400 text-white px-4 py-3 rounded-xl shadow-lg font-semibold text-sm">
+    <span id="toast-msg">Mensagem</span>
+  </div>
+
+  <!-- BARRA LATERAL (MENU LEANBACK ESTILO UNITV) -->
+  <aside id="sidebar" class="w-full md:w-64 bg-[#0f172a] border-b md:border-b-0 md:border-r border-slate-800 flex flex-row md:flex-col justify-between p-3 md:p-4 shrink-0 z-30">
+    <div class="flex flex-row md:flex-col items-center md:items-stretch gap-2 md:gap-4 w-full overflow-x-auto md:overflow-visible">
+      <!-- Logo UniTV Web -->
+      <div class="flex items-center gap-3 px-2 py-1 shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-sky-500 flex items-center justify-center font-extrabold text-slate-950 text-xl">
+          U
+        </div>
+        <div class="hidden sm:block">
+          <h1 class="text-lg font-extrabold tracking-tight text-white leading-none">UniTV <span class="text-sky-400">PWA</span></h1>
+          <span class="text-[11px] text-slate-400 font-medium">TV Box Edition v1.0</span>
+        </div>
+      </div>
+
+      <!-- Itens de Navegação -->
+      <nav id="main-nav" class="flex flex-row md:flex-col gap-2 flex-1">
+        <button data-nav="live" class="tv-focusable nav-item active flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm md:text-base font-semibold bg-slate-900/80 hover:bg-slate-800 shrink-0">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+          <span>TV ao Vivo</span>
+        </button>
+
+        <button data-nav="movies" class="tv-focusable nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm md:text-base font-semibold bg-slate-900/80 hover:bg-slate-800 shrink-0">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/></svg>
+          <span>Filmes</span>
+        </button>
+
+        <button data-nav="series" class="tv-focusable nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm md:text-base font-semibold bg-slate-900/80 hover:bg-slate-800 shrink-0">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+          <span>Séries</span>
+        </button>
+
+        <button data-nav="favorites" class="tv-focusable nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm md:text-base font-semibold bg-slate-900/80 hover:bg-slate-800 shrink-0">
+          <svg class="w-5 h-5 shrink-0 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <span>Favoritos</span>
+        </button>
+
+        <button data-nav="settings" class="tv-focusable nav-item flex items-center gap-3 px-4 py-3 rounded-xl text-left text-sm md:text-base font-semibold bg-slate-900/80 hover:bg-slate-800 shrink-0">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span>Lista M3U / Config</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Rodapé da Sidebar: Relógio e Status PWA -->
+    <div class="hidden md:flex flex-col gap-3 pt-4 border-t border-slate-800">
+      <button id="btn-install-pwa" class="tv-focusable hidden w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2">
+        <span>📲 Instalar App na TV</span>
+      </button>
+      <div class="bg-slate-900 rounded-xl p-3 text-xs text-slate-400 flex items-center justify-between">
+        <div>
+          <div id="clock-time" class="text-base font-bold text-white">--:--</div>
+          <div id="clock-date" class="text-[11px]">Carregando...</div>
+        </div>
+        <span id="pwa-status-badge" class="px-2 py-1 rounded bg-sky-950 text-sky-400 font-bold text-[10px]">PWA PRONTO</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ÁREA PRINCIPAL -->
+  <main class="flex-1 flex flex-col h-full overflow-hidden">
+
+    <!-- CABEÇALHO SUPERIOR -->
+    <header class="px-4 md:px-6 py-3 bg-[#0c1322] border-b border-slate-800 flex items-center justify-between gap-4 shrink-0">
+      <div class="flex items-center gap-3">
+        <h2 id="section-title" class="text-lg md:text-2xl font-extrabold text-white">TV ao Vivo</h2>
+        <span id="channel-count" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-400 text-xs font-bold">0 canais</span>
+      </div>
+
+      <!-- Busca rápida e Dica de Controle -->
+      <div class="flex items-center gap-3">
+        <input id="search-input" type="text" placeholder="Buscar canal..." class="tv-focusable bg-slate-900 border border-slate-700 text-white text-sm rounded-xl px-3 py-2 w-36 sm:w-56 focus:border-sky-400" />
+        <div class="hidden lg:flex items-center gap-2 text-xs text-slate-400 bg-slate-900 px-3 py-2 rounded-xl border border-slate-800">
+          <span class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-bold">▲▼◄►</span> Navegar
+          <span class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-bold">OK</span> Selecionar
+          <span class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-bold">ESC</span> Voltar
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTEÚDO DINÂMICO: LISTA + MINI-PLAYER (Modo TV/VOD) OU CONFIGURAÇÕES -->
+    <div id="content-area" class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+      <!-- PAINEL ESQUERDO: GRADE/LISTA DE CANAIS -->
+      <section id="channels-panel" class="flex-1 overflow-y-auto p-4 md:p-6">
+        <div id="channels-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 md:gap-4">
+          <!-- Cards de canais injetados via JS -->
+        </div>
+        <div id="empty-state" class="hidden flex-col items-center justify-center h-64 text-center text-slate-400">
+          <p class="text-lg font-bold text-slate-300">Nenhum item encontrado nesta categoria.</p>
+          <p class="text-sm mt-1">Vá em "Lista M3U / Config" para carregar uma lista ou restaurar os canais de demonstração.</p>
+        </div>
+      </section>
+
+      <!-- PAINEL DIREITO: PLAYER DE VÍDEO E EPG -->
+      <section id="preview-panel" class="w-full lg:w-[440px] xl:w-[500px] bg-[#0c1322] border-t lg:border-t-0 lg:border-l border-slate-800 p-4 flex flex-col justify-between shrink-0">
+        <div>
+          <!-- Container do Vídeo -->
+          <div id="player-container" class="relative w-full aspect-video bg-black rounded-xl overflow-hidden border-2 border-slate-800 group">
+            <video id="video-player" class="w-full h-full object-contain bg-black" playsinline></video>
+
+            <!-- Indicador de Carregamento / Buffering -->
+            <div id="player-loader" class="hidden absolute inset-0 bg-black/75 flex flex-col items-center justify-center z-10">
+              <div class="w-10 h-10 border-4 border-sky-400 border-t-transparent rounded-full animate-spin"></div>
+              <span class="text-xs font-bold text-sky-300 mt-2">Carregando sinal...</span>
+            </div>
+
+            <!-- Overlay OSD (On-Screen Display estilo UniTV) -->
+            <div id="player-osd" class="absolute inset-0 flex flex-col justify-between p-4 bg-gradient-to-t from-black/90 via-transparent to-black/70 transition-opacity duration-200">
+              <!-- Topo OSD -->
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span id="osd-ch-num" class="px-2 py-0.5 bg-sky-500 text-slate-950 font-extrabold text-xs rounded">01</span>
+                  <span id="osd-ch-name" class="font-bold text-white text-sm md:text-base truncate max-w-[200px] sm:max-w-xs">Selecione um canal</span>
+                </div>
+                <span class="px-2 py-0.5 bg-red-600 text-white text-[10px] font-extrabold rounded uppercase tracking-wider">AO VIVO</span>
+              </div>
+
+              <!-- Controles Inferiores OSD (Adaptados para Controle Remoto) -->
+              <div class="flex flex-col gap-2">
+                <div class="text-xs text-slate-300 truncate" id="osd-epg-now">Agora: Programação Livre / Demonstração</div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <button id="ctrl-prev" class="tv-focusable p-2.5 rounded-xl bg-slate-800/90 hover:bg-sky-600 text-white font-bold text-xs" title="Canal Anterior">
+                    ⏮ Ant
+                  </button>
+                  <button id="ctrl-play" class="tv-focusable p-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs" title="Play / Pause">
+                    ⏯ Play/Pause
+                  </button>
+                  <button id="ctrl-next" class="tv-focusable p-2.5 rounded-xl bg-slate-800/90 hover:bg-sky-600 text-white font-bold text-xs" title="Próximo Canal">
+                    Próx ⏭
+                  </button>
+                  <button id="ctrl-fav" class="tv-focusable p-2.5 rounded-xl bg-slate-800/90 hover:bg-amber-500 text-amber-400 hover:text-slate-950 font-bold text-xs" title="Favoritar">
+                    ★ Fav
+                  </button>
+                  <button id="ctrl-fullscreen" class="tv-focusable p-2.5 rounded-xl bg-slate-800/90 hover:bg-sky-600 text-white font-bold text-xs" title="Tela Cheia">
+                    ⛶ Tela Cheia
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Guia de Programação Simulado (EPG) -->
+          <div class="mt-4 bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400">Guia de Programação (EPG)</span>
+              <span id="epg-category-badge" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">TV ao Vivo</span>
+            </div>
+            <h3 id="epg-title" class="font-bold text-white text-base">Nenhum canal em reprodução</h3>
+            <p id="epg-desc" class="text-xs text-slate-400 mt-1 leading-relaxed">
+              Use as setas do controle remoto para escolher um canal na lista ao lado e pressione OK para assistir. Pressione "Tela Cheia" para expandir o vídeo.
+            </p>
+            <div class="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <span>A seguir: <strong id="epg-next" class="text-slate-200">Transmissão Contínua HD</strong></span>
+              <span id="stream-tech" class="text-emerald-400 font-semibold">HLS / MP4</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Atalhos rápidos na base do painel -->
+        <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <span>Compatível: Android TV / rk322x</span>
+          <button id="btn-expand-quick" class="tv-focusable px-3 py-1.5 rounded-lg bg-sky-600 text-white font-bold">
+            Abrir em Tela Cheia
+          </button>
+        </div>
+      </section>
+
+      <!-- TELA DE CONFIGURAÇÕES E IMPORTAÇÃO M3U/M3U8 -->
+      <section id="settings-panel" class="hidden flex-1 overflow-y-auto p-4 md:p-8">
+        <div class="max-w-3xl mx-auto space-y-6">
+
+          <!-- Bloco 1: Carregar Lista M3U via URL -->
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5">
+            <h3 class="text-lg font-extrabold text-white mb-1">1. Carregar Lista IPTV (URL M3U / M3U8)</h3>
+            <p class="text-xs text-slate-400 mb-4">Cole o link da sua lista M3U ou M3U8. Os canais serão salvos localmente no armazenamento da TV Box.</p>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input id="m3u-url-input" type="url" placeholder="https://exemplo.com/sua-lista.m3u8" class="tv-focusable flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm text-white" />
+              <button id="btn-load-m3u-url" class="tv-focusable px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shrink-0">
+                Carregar URL
+              </button>
+            </div>
+          </div>
+
+          <!-- Bloco 2: Carregar Arquivo Local .m3u / .m3u8 -->
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5">
+            <h3 class="text-lg font-extrabold text-white mb-1">2. Importar Arquivo Local (.m3u / .m3u8)</h3>
+            <p class="text-xs text-slate-400 mb-4">Ideal se você baixou o arquivo na memória interna ou pendrive da TV Box (evita bloqueios de CORS).</p>
+            <div class="flex flex-wrap items-center gap-3">
+              <label for="m3u-file-input" tabindex="0" class="tv-focusable cursor-pointer px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm inline-block">
+                📁 Selecionar Arquivo M3U do Dispositivo
+              </label>
+              <input id="m3u-file-input" type="file" accept=".m3u,.m3u8,.txt" class="hidden" />
+              <button id="btn-restore-demo" class="tv-focusable px-5 py-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm">
+                🔄 Restaurar Lista Demo Integrada
+              </button>
+            </div>
+          </div>
+
+          <!-- Bloco 3: Instalação PWA e Dicas para TV Box Android -->
+          <div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-5">
+            <h3 class="text-lg font-extrabold text-white mb-2">3. Como instalar como App (PWA) na sua TV Box</h3>
+            <ul class="text-xs text-slate-300 space-y-2 list-disc pl-5 leading-relaxed">
+              <li><strong>Navegador Recomendado:</strong> Abra este arquivo no <em>Google Chrome</em>, <em>TV Bro</em> ou <em>Microsoft Edge</em> da sua TV Box.</li>
+              <li><strong>Instalação na Tela Inicial:</strong> Clique no botão <strong>"Instalar App na TV"</strong> (no menu lateral) ou abra o menu de 3 pontinhos do navegador e selecione <strong>"Adicionar à tela inicial" / "Instalar aplicativo"</strong>.</li>
+              <li><strong>Controle Remoto (D-Pad):</strong> Use as setas <strong>Cima/Baixo/Esquerda/Direita</strong> para mover o foco azul, <strong>OK/Enter</strong> para reproduzir e <strong>Voltar/ESC</strong> para sair da tela cheia.</li>
+              <li><strong>Desempenho Rockchip rk322x:</strong> O modo de aceleração leve está ativado automaticamente para evitar travamentos em Android 7.1 a 13.1.</li>
+            </ul>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    /*************************************************************************
+     * 1. PWA MANIFEST E SERVICE WORKER EMBUTIDOS (SINGLE-FILE ARCHITECTURE)
+     *************************************************************************/
+    (function setupEmbeddedPWA() {
+      try {
+        // Ícone SVG inline codificado para o Manifest
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#0284c7"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="280" fill="#ffffff">U</text></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+        const manifestObj = {
+          name: "UniTV Web Player PWA",
+          short_name: "UniTV PWA",
+          description: "Reprodutor IPTV/M3U leve otimizado para TV Box Android",
+          start_url: ".",
+          display: "standalone",
+          orientation: "landscape",
+          background_color: "#090d16",
+          theme_color: "#0284c7",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+            { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+        document.head.appendChild(manifestLink);
+
+        // Service Worker leve via Blob (funciona em HTTPS / localhost)
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE_NAME = 'unitv-pwa-v1';
+            self.addEventListener('install', (e) => {
+              self.skipWaiting();
+            });
+            self.addEventListener('activate', (e) => {
+              e.waitUntil(clients.claim());
+            });
+            self.addEventListener('fetch', (e) => {
+              if (e.request.method !== 'GET') return;
+              // Não cachear streams de vídeo contínuos (.m3u8 / .ts / .mp4)
+              if (e.request.url.includes('.m3u8') || e.request.url.includes('.ts') || e.request.url.includes('.mp4')) {
+                return;
+              }
+              e.respondWith(
+                fetch(e.request).catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (err) {
+        console.warn('PWA fallback ativo:', err);
+      }
+    })();
+
+    // Captura evento de instalação PWA do navegador
+    let deferredPrompt = null;
+    const btnInstallPwa = document.getElementById('btn-install-pwa');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btnInstallPwa.classList.remove('hidden');
+    });
+
+    btnInstallPwa.addEventListener('click', async () => {
+      if (!deferredPrompt) {
+        showToast('Use o menu do navegador > "Adicionar à tela inicial" para instalar.');
+        return;
+      }
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === 'accepted') {
+        showToast('UniTV PWA instalado com sucesso!');
+        btnInstallPwa.classList.add('hidden');
+      }
+      deferredPrompt = null;
+    });
+
+    /*************************************************************************
+     * 2. LISTA DE DEMONSTRAÇÃO EMBUTIDA (STREAMS HLS/MP4 PÚBLICOS E LIVRES)
+     *************************************************************************/
+    const DEMO_CHANNELS = [
+      {
+        id: 'ch-1',
+        number: '01',
+        name: 'Big Buck Bunny (Demo 1080p HLS)',
+        category: 'live',
+        group: 'Animação / Teste HD',
+        url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+        epgNow: 'Big Buck Bunny - Transmissão Teste HLS',
+        epgNext: 'Sintel Open Movie HD'
+      },
+      {
+        id: 'ch-2',
+        number: '02',
+        name: 'NASA TV Public (Ao Vivo)',
+        category: 'live',
+        group: 'Ciência & Espaço',
+        url: 'https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8',
+        epgNow: 'Estação Espacial Internacional & Missões NASA',
+        epgNext: 'Documentário Exploração Espacial'
+      },
+      {
+        id: 'ch-3',
+        number: '03',
+        name: 'Red Bull TV (Esportes Radicais)',
+        category: 'live',
+        group: 'Esportes',
+        url: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8',
+        epgNow: 'Campeonatos Mundiais & Aventura ao Vivo',
+        epgNext: 'Melhores Momentos Red Bull'
+      },
+      {
+        id: 'ch-4',
+        number: '04',
+        name: 'Sintel - Filme Completo (Blender)',
+        category: 'movies',
+        group: 'Filmes Fantasia / Aventura',
+        url: 'https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8',
+        epgNow: 'Filme: Sintel (Áudio Original / Legendas)',
+        epgNext: 'Tears of Steel (Ficção Científica)'
+      },
+      {
+        id: 'ch-5',
+        number: '05',
+        name: 'Tears of Steel (Sci-Fi HD)',
+        category: 'movies',
+        group: 'Filmes Ficção Científica',
+        url: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8',
+        epgNow: 'Filme: Tears of Steel - Produção Blender Institute',
+        epgNext: 'Elephants Dream HD'
+      },
+      {
+        id: 'ch-6',
+        number: '06',
+        name: 'Série Demo: Caminandes - Ep. 1',
+        category: 'series',
+        group: 'Séries & Curtas',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+        epgNow: 'Temporada 1 - Episódio 1 (MP4 Direto)',
+        epgNext: 'Temporada 1 - Episódio 2'
+      },
+      {
+        id: 'ch-7',
+        number: '07',
+        name: 'Série Demo: Aventura na Estrada - Ep. 2',
+        category: 'series',
+        group: 'Séries & Curtas',
+        url: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+        epgNow: 'Temporada 1 - Episódio 2 (MP4 Direto)',
+        epgNext: 'Temporada 1 - Episódio 3'
+      }
+    ];
+
+    /*************************************************************************
+     * 3. ESTADO DA APLICAÇÃO E PERSISTÊNCIA LOCAL
+     *************************************************************************/
+    let channels = [];
+    let favorites = JSON.parse(localStorage.getItem('unitv_favorites') || '[]');
+    let currentCategory = 'live';
+    let currentChannelIndex = -1;
+    let hlsInstance = null;
+    let osdTimeout = null;
+
+    const videoEl = document.getElementById('video-player');
+    const playerContainer = document.getElementById('player-container');
+    const playerLoader = document.getElementById('player-loader');
+    const playerOsd = document.getElementById('player-osd');
+    const channelsGrid = document.getElementById('channels-grid');
+    const emptyState = document.getElementById('empty-state');
+    const searchInput = document.getElementById('search-input');
+
+    function initChannels() {
+      const savedM3U = localStorage.getItem('unitv_custom_channels');
+      if (savedM3U) {
+        try {
+          const parsed = JSON.parse(savedM3U);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            channels = parsed;
+            return;
+          }
+        } catch (e) {}
+      }
+      channels = [...DEMO_CHANNELS];
+    }
+
+    /*************************************************************************
+     * 4. PARSER DE ARQUIVOS/URLS M3U E M3U8
+     *************************************************************************/
+    function parseM3UContent(text) {
+      const lines = text.split(/\r?\n/);
+      const parsedChannels = [];
+      let currentMeta = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        if (line.startsWith('#EXTINF:')) {
+          const commaIdx = line.lastIndexOf(',');
+          const name = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : `Canal ${parsedChannels.length + 1}`;
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+          const group = groupMatch ? groupMatch[1] : 'Geral';
+
+          // Classificação automática básica entre TV, Filmes e Séries
+          const lowerGroup = (group + ' ' + name).toLowerCase();
+          let category = 'live';
+          if (lowerGroup.includes('filme') || lowerGroup.includes('movie') || lowerGroup.includes('vod') || lowerGroup.includes('cinema')) {
+            category = 'movies';
+          } else if (lowerGroup.includes('serie') || lowerGroup.includes('série') || lowerGroup.includes('temporada') || /s\d+e\d+/i.test(lowerGroup)) {
+            category = 'series';
+          }
+
+          currentMeta = { name, group, category };
+        } else if (!line.startsWith('#')) {
+          const num = String(parsedChannels.length + 1).padStart(2, '0');
+          parsedChannels.push({
+            id: 'm3u-' + parsedChannels.length,
+            number: num,
+            name: currentMeta ? currentMeta.name : `Canal ${num}`,
+            category: currentMeta ? currentMeta.category : 'live',
+            group: currentMeta ? currentMeta.group : 'Lista Importada',
+            url: line,
+            epgNow: currentMeta ? `Categoria: ${currentMeta.group}` : 'Transmissão IPTV',
+            epgNext: 'Programação Contínua'
+          });
+          currentMeta = null;
+        }
+      }
+      return parsedChannels;
+    }
+
+    /*************************************************************************
+     * 5. REPRODUÇÃO DE VÍDEO (HLS.JS + FALLBACK NATIVO ANDROID)
+     *************************************************************************/
+    function playChannelById(id) {
+      const idx = channels.findIndex(c => c.id === id);
+      if (idx === -1) return;
+
+      currentChannelIndex = idx;
+      const ch = channels[idx];
+
+      // Atualiza interface e EPG
+      document.getElementById('osd-ch-num').textContent = ch.number;
+      document.getElementById('osd-ch-name').textContent = ch.name;
+      document.getElementById('osd-epg-now').textContent = `Agora: ${ch.epgNow}`;
+      document.getElementById('epg-title').textContent = `${ch.number} - ${ch.name}`;
+      document.getElementById('epg-desc').textContent = `${ch.epgNow} (${ch.group})`;
+      document.getElementById('epg-next').textContent = ch.epgNext;
+      document.getElementById('epg-category-badge').textContent = ch.group;
+
+      updateFavButtonUI(ch.id);
+      renderChannels(); // Atualiza destaque do canal ativo na grade
+      showOSD();
+      playerLoader.classList.remove('hidden');
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      const url = ch.url;
+      const isHLS = url.toLowerCase().includes('.m3u8');
+
+      if (isHLS && typeof Hls !== 'undefined' && Hls.isSupported()) {
+        hlsInstance = new Hls({
+          maxBufferLength: 15, // Buffer enxuto para economizar RAM em TV Box antiga
+          maxMaxBufferLength: 30,
+          enableWorker: true
+        });
+        hlsInstance.loadSource(url);
+        hlsInstance.attachMedia(videoEl);
+        hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+          playerLoader.classList.add('hidden');
+          videoEl.play().catch(() => showToast('Pressione Play no controle para iniciar o áudio/vídeo.'));
+        });
+        hlsInstance.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            playerLoader.classList.add('hidden');
+            showToast('Sinal indisponível ou bloqueado por CORS neste stream.');
+          }
+        });
+      } else {
+        // Suporte nativo Safari/Android WebView ou MP4 direto
+        videoEl.src = url;
+        videoEl.load();
+        videoEl.onloadeddata = () => {
+          playerLoader.classList.add('hidden');
+        };
+        videoEl.onerror = () => {
+          playerLoader.classList.add('hidden');
+          showToast('Erro ao carregar o vídeo. Tente outro canal.');
+        };
+        videoEl.play().catch(() => {});
+      }
+    }
+
+    function playRelativeChannel(offset) {
+      if (channels.length === 0) return;
+      let nextIdx = currentChannelIndex + offset;
+      if (nextIdx < 0) nextIdx = channels.length - 1;
+      if (nextIdx >= channels.length) nextIdx = 0;
+      playChannelById(channels[nextIdx].id);
+    }
+
+    function toggleFullscreen() {
+      const isFull = playerContainer.classList.toggle('fullscreen-mode');
+      if (isFull && playerContainer.requestFullscreen) {
+        playerContainer.requestFullscreen().catch(() => {});
+      } else if (!isFull && document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      showOSD();
+      if (isFull) {
+        document.getElementById('ctrl-play').focus();
+      }
+    }
+
+    function showOSD() {
+      playerOsd.style.opacity = '1';
+      clearTimeout(osdTimeout);
+      osdTimeout = setTimeout(() => {
+        if (!videoEl.paused) {
+          playerOsd.style.opacity = '0';
+        }
+      }, 4500);
+    }
+
+    /*************************************************************************
+     * 6. RENDERIZAÇÃO DA GRADE DE CANAIS E NAVEGAÇÃO
+     *************************************************************************/
+    function renderChannels() {
+      const query = searchInput.value.trim().toLowerCase();
+      let filtered = channels;
+
+      if (currentCategory === 'favorites') {
+        filtered = channels.filter(c => favorites.includes(c.id));
+      } else if (currentCategory !== 'settings') {
+        filtered = channels.filter(c => c.category === currentCategory);
+      }
+
+      if (query) {
+        filtered = filtered.filter(c =>
+          c.name.toLowerCase().includes(query) ||
+          c.group.toLowerCase().includes(query) ||
+          c.number.includes(query)
+        );
+      }
+
+      document.getElementById('channel-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'item' : 'itens'}`;
+      channelsGrid.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyState.classList.remove('hidden');
+        emptyState.classList.add('flex');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      emptyState.classList.remove('flex');
+
+      const activeId = currentChannelIndex >= 0 ? channels[currentChannelIndex]?.id : null;
+
+      filtered.forEach(ch => {
+        const isFav = favorites.includes(ch.id);
+        const isPlaying = ch.id === activeId;
+
+        const card = document.createElement('button');
+        card.className = `tv-focusable text-left p-4 rounded-xl border transition-colors flex flex-col justify-between gap-2 ${
+          isPlaying
+            ? 'bg-sky-950/80 border-sky-500'
+            : 'bg-[#0f172a] border-slate-800 hover:bg-slate-800/80'
+        }`;
+        card.setAttribute('data-channel-id', ch.id);
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2 w-full">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2 py-1 rounded-lg bg-slate-800 text-sky-400 font-extrabold text-xs shrink-0">${ch.number}</span>
+              <h4 class="font-bold text-white text-sm md:text-base truncate">${ch.name}</h4>
+            </div>
+            <span class="text-sm shrink-0 ${isFav ? 'text-amber-400' : 'text-slate-600'}">${isFav ? '★' : '☆'}</span>
+          </div>
+          <div class="flex items-center justify-between text-xs text-slate-400 w-full pt-1">
+            <span class="truncate max-w-[70%]">${ch.group}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded ${isPlaying ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">
+              ${isPlaying ? 'NO AR' : 'ASSISTIR'}
+            </span>
+          </div>
+        `;
+
+        card.addEventListener('click', () => playChannelById(ch.id));
+        channelsGrid.appendChild(card);
+      });
+    }
+
+    function switchCategory(cat) {
+      currentCategory = cat;
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.nav === cat);
+      });
+
+      const titles = {
+        live: 'TV ao Vivo',
+        movies: 'Filmes Sob Demanda',
+        series: 'Séries & Episódios',
+        favorites: 'Meus Favoritos',
+        settings: 'Lista M3U & Configurações'
+      };
+      document.getElementById('section-title').textContent = titles[cat] || 'UniTV';
+
+      const channelsPanel = document.getElementById('channels-panel');
+      const previewPanel = document.getElementById('preview-panel');
+      const settingsPanel = document.getElementById('settings-panel');
+
+      if (cat === 'settings') {
+        channelsPanel.classList.add('hidden');
+        previewPanel.classList.add('hidden');
+        settingsPanel.classList.remove('hidden');
+      } else {
+        settingsPanel.classList.add('hidden');
+        channelsPanel.classList.remove('hidden');
+        previewPanel.classList.remove('hidden');
+        renderChannels();
+      }
+    }
+
+    function toggleFavorite(id) {
+      if (!id) return;
+      const idx = favorites.indexOf(id);
+      if (idx === -1) {
+        favorites.push(id);
+        showToast('Adicionado aos Favoritos ★');
+      } else {
+        favorites.splice(idx, 1);
+        showToast('Removido dos Favoritos');
+      }
+      localStorage.setItem('unitv_favorites', JSON.stringify(favorites));
+      updateFavButtonUI(id);
+      renderChannels();
+    }
+
+    function updateFavButtonUI(id) {
+      const btn = document.getElementById('ctrl-fav');
+      const isFav = favorites.includes(id);
+      btn.textContent = isFav ? '★ Favorito' : '☆ Fav';
+    }
+
+    /*************************************************************************
+     * 7. NAVEGAÇÃO ESPACIAL POR CONTROLE REMOTO (D-PAD / TECLADO TV BOX)
+     *************************************************************************/
+    document.addEventListener('keydown', (e) => {
+      showOSD();
+
+      // Atalhos de mídia e Voltar/ESC
+      if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack') {
+        if (document.activeElement.tagName === 'INPUT') return;
+        if (playerContainer.classList.contains('fullscreen-mode')) {
+          e.preventDefault();
+          toggleFullscreen();
+          return;
+        }
+      }
+
+      if (e.key === 'ChannelUp' || e.key === 'PageUp') {
+        e.preventDefault();
+        playRelativeChannel(1);
+        return;
+      }
+
+      if (e.key === 'ChannelDown' || e.key === 'PageDown') {
+        e.preventDefault();
+        playRelativeChannel(-1);
+        return;
+      }
+
+      const arrows = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+      if (!arrows.includes(e.key)) return;
+
+      // Permite digitar normalmente dentro de inputs de texto
+      if (document.activeElement.tagName === 'INPUT' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        return;
+      }
+
+      e.preventDefault();
+      const focusables = Array.from(document.querySelectorAll('.tv-focusable')).filter(el => {
+        return el.offsetParent !== null && !el.disabled;
+      });
+
+      if (focusables.length === 0) return;
+
+      const current = document.activeElement;
+      if (!current || !focusables.includes(current)) {
+        focusables[0].focus();
+        return;
+      }
+
+      const rect = current.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+
+      let bestCandidate = null;
+      let bestScore = Infinity;
+
+      focusables.forEach(candidate => {
+        if (candidate === current) return;
+        const r = candidate.getBoundingClientRect();
+        const tx = r.left + r.width / 2;
+        const ty = r.top + r.height / 2;
+        const dx = tx - cx;
+        const dy = ty - cy;
+
+        let valid = false;
+        let primaryDist = 0;
+        let secondaryDist = 0;
+
+        if (e.key === 'ArrowRight' && dx > 10) {
+          valid = true; primaryDist = dx; secondaryDist = Math.abs(dy);
+        } else if (e.key === 'ArrowLeft' && dx < -10) {
+          valid = true; primaryDist = -dx; secondaryDist = Math.abs(dy);
+        } else if (e.key === 'ArrowDown' && dy > 10) {
+          valid = true; primaryDist = dy; secondaryDist = Math.abs(dx);
+        } else if (e.key === 'ArrowUp' && dy < -10) {
+          valid = true; primaryDist = -dy; secondaryDist = Math.abs(dx);
+        }
+
+        if (valid) {
+          // Prioriza alinhamento no mesmo eixo
+          const score = primaryDist + secondaryDist * 2.5;
+          if (score < bestScore) {
+            bestScore = score;
+            bestCandidate = candidate;
+          }
+        }
+      });
+
+      if (bestCandidate) {
+        bestCandidate.focus();
+        bestCandidate.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    });
+
+    /*************************************************************************
+     * 8. EVENTOS DE INTERFACE E INICIALIZAÇÃO
+     *************************************************************************/
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      document.getElementById('toast-msg').textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => box.classList.add('hidden'), 3500);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock-time').textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('clock-date').textContent = now.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
+    }
+
+    // Listeners do Menu Lateral
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => switchCategory(btn.dataset.nav));
+    });
+
+    // Busca
+    searchInput.addEventListener('input', renderChannels);
+
+    // Controles do Player
+    document.getElementById('ctrl-play').addEventListener('click', () => {
+      if (videoEl.paused) videoEl.play().catch(() => {});
+      else videoEl.pause();
+      showOSD();
+    });
+    document.getElementById('ctrl-prev').addEventListener('click', () => playRelativeChannel(-1));
+    document.getElementById('ctrl-next').addEventListener('click', () => playRelativeChannel(1));
+    document.getElementById('ctrl-fav').addEventListener('click', () => {
+      if (currentChannelIndex >= 0) toggleFavorite(channels[currentChannelIndex].id);
+    });
+    document.getElementById('ctrl-fullscreen').addEventListener('click', toggleFullscreen);
+    document.getElementById('btn-expand-quick').addEventListener('click', toggleFullscreen);
+    playerContainer.addEventListener('mousemove', showOSD);
+    playerContainer.addEventListener('click', showOSD);
+
+    // Importação M3U via URL
+    document.getElementById('btn-load-m3u-url').addEventListener('click', async () => {
+      const url = document.getElementById('m3u-url-input').value.trim();
+      if (!url) {
+        showToast('Digite uma URL M3U/M3U8 válida.');
+        return;
+      }
+      showToast('Baixando lista M3U...');
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Falha HTTP');
+        const text = await res.text();
+        const parsed = parseM3UContent(text);
+        if (parsed.length === 0) throw new Error('Lista vazia');
+        channels = parsed;
+        localStorage.setItem('unitv_custom_channels', JSON.stringify(channels));
+        showToast(`Sucesso! ${channels.length} canais carregados.`);
+        switchCategory('live');
+        playChannelById(channels[0].id);
+      } catch (err) {
+        showToast('Erro ao baixar URL (verifique conexão ou bloqueio CORS do servidor).');
+      }
+    });
+
+    // Importação M3U via Arquivo Local
+    document.getElementById('m3u-file-input').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const parsed = parseM3UContent(ev.target.result);
+        if (parsed.length === 0) {
+          showToast('Nenhum canal válido encontrado no arquivo.');
+          return;
+        }
+        channels = parsed;
+        localStorage.setItem('unitv_custom_channels', JSON.stringify(channels));
+        showToast(`${channels.length} canais importados do arquivo!`);
+        switchCategory('live');
+        playChannelById(channels[0].id);
+      };
+      reader.readAsText(file);
+    });
+
+    // Restaurar Lista Demo
+    document.getElementById('btn-restore-demo').addEventListener('click', () => {
+      localStorage.removeItem('unitv_custom_channels');
+      channels = [...DEMO_CHANNELS];
+      showToast('Lista de demonstração restaurada!');
+      switchCategory('live');
+      playChannelById(channels[0].id);
+    });
+
+    // Inicialização ao carregar
+    window.addEventListener('load', () => {
+      initChannels();
+      updateClock();
+      setInterval(updateClock, 15000);
+      renderChannels();
+
+      // Foca o primeiro canal automaticamente para navegação imediata com controle remoto
+      const firstCard = document.querySelector('#channels-grid .tv-focusable');
+      if (firstCard) firstCard.focus();
+
+      // Carrega o primeiro canal em modo de prévia
+      if (channels.length > 0) {
+        playChannelById(channels[0].id);
+      }
+    });
+  </script>
+</body>
+</html>
+```
