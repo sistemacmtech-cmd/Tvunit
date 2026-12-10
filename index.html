@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-PT">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -19,10 +19,8 @@
       --bg-card: #121b2e;
       --bg-card-hover: #1a2742;
       --accent: #00a8ff;
-      --accent-glow: rgba(0, 168, 255, 0.35);
       --green: #10b981;
       --amber: #f59e0b;
-      --red: #ef4444;
       --text-main: #f1f5f9;
       --text-muted: #94a3b8;
       --border: #1e293b;
@@ -45,7 +43,6 @@
       flex-direction: column;
     }
 
-    /* Foco D-Pad Controle Remoto TV Box */
     .focusable:focus,
     button:focus,
     input:focus,
@@ -55,7 +52,6 @@
       background-color: var(--bg-card-hover) !important;
     }
 
-    /* Topo */
     header {
       height: 58px;
       background: #090e1a;
@@ -117,14 +113,12 @@
       color: #fff;
     }
 
-    /* Layout Principal */
     .app-body {
       display: flex;
       flex: 1;
       overflow: hidden;
     }
 
-    /* Sidebar de Categorias */
     .sidebar {
       width: 210px;
       background: var(--bg-sidebar);
@@ -167,7 +161,6 @@
       color: #cbd5e1;
     }
 
-    /* Lista de Canais */
     .channel-pane {
       width: 340px;
       background: #0a0f1c;
@@ -270,7 +263,6 @@
       border: 1px solid rgba(245, 158, 11, 0.35);
     }
 
-    /* Área do Player */
     .player-area {
       flex: 1;
       display: flex;
@@ -342,7 +334,6 @@
       flex-wrap: wrap;
     }
 
-    /* Painel de Configuração M3U / Xtream */
     .config-panel {
       padding: 16px 20px;
       display: grid;
@@ -381,7 +372,6 @@
       font-size: 0.85rem;
     }
 
-    /* Modal de Edição de Link do Canal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -427,30 +417,27 @@
     </div>
     <div class="header-actions">
       <button class="btn btn-success focusable" onclick="syncPublicBrazilChannels()">🔄 Sincronizar Canais BR</button>
-      <button class="btn btn-primary focusable" onclick="toggleFullscreen()">⛶ Tela Cheia</button>
+      <button class="btn btn-primary focusable" onclick="toggleFullscreen()">⛶ Ecrã Inteiro</button>
     </div>
   </header>
 
   <div class="app-body">
-    <!-- Categorias -->
     <aside class="sidebar" id="categoryList"></aside>
 
-    <!-- Lista de Canais -->
     <section class="channel-pane">
       <div class="search-box">
-        <input type="text" id="searchInput" class="focusable" placeholder="Buscar canal (ex: Telecine, TV Brasil)..." oninput="renderChannels()" />
+        <input type="text" id="searchInput" class="focusable" placeholder="Pesquisar canal (ex: Telecine, TV Brasil)..." oninput="renderChannels()" />
       </div>
       <div class="channel-list" id="channelList"></div>
     </section>
 
-    <!-- Player & Configurações -->
     <main class="player-area">
       <div class="video-wrapper" id="videoContainer">
         <video id="videoPlayer" controls playsinline autoplay></video>
         <div class="video-overlay" id="videoOverlay">
           <h2 id="overlayTitle">Canal sem sinal configurado</h2>
           <p id="overlayDesc" style="max-width: 460px; color: #cbd5e1; font-size: 0.92rem;">
-            Este canal faz parte da grade UniTV e precisa da sua lista M3U ou link .m3u8 para reproduzir.
+            Este canal faz parte da grelha UniTV e precisa da tua lista M3U ou ligação .m3u8 para reproduzir.
           </p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
             <button class="btn btn-primary focusable" onclick="openEditModal()">🔗 Colar Link .m3u8 deste Canal</button>
@@ -461,26 +448,25 @@
 
       <div class="now-playing-bar">
         <div>
-          <div class="np-title" id="currentChannelTitle">Selecione um canal</div>
-          <div class="np-sub" id="currentChannelSub">Use as setas do controle remoto (▲ ▼) e OK para trocar</div>
+          <div class="np-title" id="currentChannelTitle">Seleciona um canal</div>
+          <div class="np-sub" id="currentChannelSub">Usa as setas do telecomando (▲ ▼) e OK para trocar</div>
         </div>
         <div class="player-controls">
           <button class="btn focusable" onclick="prevChannel()">⏮ Anterior</button>
-          <button class="btn focusable" onclick="nextChannel()">⏭ Próximo</button>
+          <button class="btn focusable" onclick="nextChannel()">⏭ Seguinte</button>
           <button class="btn focusable" onclick="openEditModal()">✏️ Editar Link</button>
         </div>
       </div>
 
-      <!-- Painel de Integração M3U / Xtream Codes -->
       <div class="config-panel">
         <div class="card">
           <h3>1. Importar Lista M3U / M3U8</h3>
-          <p>Cole a URL da sua lista IPTV para preencher automaticamente os canais Telecine, HBO, Esportes e Abertos.</p>
+          <p>Cola o URL da tua lista IPTV para preencher automaticamente os canais Telecine, HBO, Desportos e Abertos.</p>
           <input type="text" id="m3uUrlInput" class="focusable" placeholder="http://servidor.com/get.php?username=..." />
           <div style="display:flex; gap:8px;">
             <button class="btn btn-primary focusable" onclick="loadM3UFromUrl()">Carregar URL</button>
             <label class="btn focusable" style="cursor:pointer;">
-              📁 Arquivo .M3U
+              📁 Ficheiro .M3U
               <input type="file" accept=".m3u,.m3u8" style="display:none;" onchange="loadM3UFromFile(event)" />
             </label>
           </div>
@@ -488,35 +474,32 @@
 
         <div class="card">
           <h3>2. Login Servidor Xtream Codes</h3>
-          <p>Conecte diretamente com servidor, usuário e senha compatíveis com TV Box.</p>
+          <p>Liga diretamente com servidor, utilizador e palavra-passe compatíveis com TV Box.</p>
           <input type="text" id="xtreamHost" class="focusable" placeholder="Servidor (ex: http://tv.servidor.com:8080)" />
           <div style="display:flex; gap:8px;">
-            <input type="text" id="xtreamUser" class="focusable" placeholder="Usuário" />
-            <input type="password" id="xtreamPass" class="focusable" placeholder="Senha" />
+            <input type="text" id="xtreamUser" class="focusable" placeholder="Utilizador" />
+            <input type="password" id="xtreamPass" class="focusable" placeholder="Palavra-passe" />
           </div>
-          <button class="btn btn-success focusable" onclick="connectXtream()">Conectar Servidor</button>
+          <button class="btn btn-success focusable" onclick="connectXtream()">Ligar Servidor</button>
         </div>
       </div>
     </main>
   </div>
 
-  <!-- Modal para editar link individual de um canal -->
   <div class="modal-backdrop" id="editModal">
     <div class="modal">
       <h3 id="modalChannelName">Editar Link do Canal</h3>
-      <p style="font-size:0.85rem; color:#94a3b8;">Cole abaixo o endereço direto (.m3u8 ou .mp4) para salvar neste canal:</p>
+      <p style="font-size:0.85rem; color:#94a3b8;">Cola abaixo o endereço direto (.m3u8 ou .mp4) para guardar neste canal:</p>
       <input type="text" id="modalUrlInput" class="focusable" placeholder="https://exemplo.com/stream/index.m3u8" />
       <div style="display:flex; justify-content:flex-end; gap:10px;">
         <button class="btn focusable" onclick="closeEditModal()">Cancelar</button>
-        <button class="btn btn-primary focusable" onclick="saveChannelUrl()">Salvar e Assistir</button>
+        <button class="btn btn-primary focusable" onclick="saveChannelUrl()">Guardar e Assistir</button>
       </div>
     </div>
   </div>
 
   <script>
-    // Base de canais: Canais Abertos funcionais + Grade completa estilo UniTV
     const DEFAULT_CHANNELS = [
-      // Canais Abertos Funcionais (Streams Públicos Oficiais)
       { id: 1, num: "01", name: "TV Brasil", category: "Canais Abertos", url: "https://tvbrasil-stream.ebc.com.br/index.m3u8" },
       { id: 2, num: "02", name: "Record News", category: "Canais Abertos", url: "https://stream.ads.ottera.tv/playlist.m3u8?network_id=2116" },
       { id: 3, num: "03", name: "CNN Brasil", category: "Notícias", url: "https://streaming.cnnbrasil.com.br/cnnbrasil/cnnbrasil/playlist.m3u8" },
@@ -527,10 +510,9 @@
       { id: 8, num: "08", name: "SBT Interior", category: "Canais Abertos", url: "https://cdn.jmvstream.com/w/LVW-10801/LVW10801_XUG4R72169/playlist.m3u8" },
       { id: 9, num: "09", name: "TV Aratu (SBT)", category: "Canais Abertos", url: "https://cdn.jmvstream.com/w/LVW-8379/LVW8379_rIq6ZYiIiA/playlist.m3u8" },
       { id: 10, num: "10", name: "RedeTV! ES", category: "Canais Abertos", url: "https://cdn.jmvstream.com/w/LVW-9715/LVW9715_12B26T62tm/playlist.m3u8" },
-      { id: 11, num: "11", name: "Red Bull TV", category: "Esportes", url: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8" },
+      { id: 11, num: "11", name: "Red Bull TV", category: "Desportos", url: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8" },
       { id: 12, num: "12", name: "NASA TV", category: "Variedades", url: "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8" },
 
-      // Grade Filmes & Séries (Telecine, HBO, etc. - vinculáveis via M3U/Xtream ou link direto)
       { id: 101, num: "101", name: "Telecine Premium", category: "Filmes & Séries", url: "" },
       { id: 102, num: "102", name: "Telecine Action", category: "Filmes & Séries", url: "" },
       { id: 103, num: "103", name: "Telecine Touch", category: "Filmes & Séries", url: "" },
@@ -544,14 +526,12 @@
       { id: 111, num: "111", name: "TNT", category: "Filmes & Séries", url: "" },
       { id: 112, num: "112", name: "Space", category: "Filmes & Séries", url: "" },
 
-      // Grade Esportes
-      { id: 201, num: "201", name: "SporTV", category: "Esportes", url: "" },
-      { id: 202, num: "202", name: "SporTV 2", category: "Esportes", url: "" },
-      { id: 203, num: "203", name: "ESPN", category: "Esportes", url: "" },
-      { id: 204, num: "204", name: "Premiere Clubes", category: "Esportes", url: "" },
-      { id: 205, num: "205", name: "Combate", category: "Esportes", url: "" },
+      { id: 201, num: "201", name: "SporTV", category: "Desportos", url: "" },
+      { id: 202, num: "202", name: "SporTV 2", category: "Desportos", url: "" },
+      { id: 203, num: "203", name: "ESPN", category: "Desportos", url: "" },
+      { id: 204, num: "204", name: "Premiere Clubes", category: "Desportos", url: "" },
+      { id: 205, num: "205", name: "Combate", category: "Desportos", url: "" },
 
-      // Grade Infantil & Variedades
       { id: 301, num: "301", name: "Cartoon Network", category: "Infantil", url: "" },
       { id: 302, num: "302", name: "Discovery Kids", category: "Infantil", url: "" },
       { id: 303, num: "303", name: "Gloob", category: "Infantil", url: "" },
@@ -573,7 +553,7 @@
 
     function renderCategories() {
       const catContainer = document.getElementById("categoryList");
-      const categories = ["Todos", "Canais Abertos", "Filmes & Séries", "Esportes", "Notícias", "Infantil", "Variedades"];
+      const categories = ["Todos", "Canais Abertos", "Filmes & Séries", "Desportos", "Notícias", "Infantil", "Variedades"];
       catContainer.innerHTML = "";
 
       categories.forEach(cat => {
@@ -618,7 +598,7 @@
             </div>
           </div>
           <span class="ch-status ${hasUrl ? "status-live" : "status-m3u"}">
-            ${hasUrl ? "AO VIVO" : "M3U"}
+            ${hasUrl ? "EM DIRETO" : "M3U"}
           </span>
         `;
         item.onclick = () => playChannel(ch);
@@ -637,7 +617,7 @@
         if (hls) { hls.destroy(); hls = null; }
         videoEl.pause();
         videoEl.removeAttribute("src");
-        document.getElementById("overlayTitle").textContent = `${channel.name} — Aguardando Lista M3U`;
+        document.getElementById("overlayTitle").textContent = `${channel.name} — A aguardar lista M3U`;
         overlayEl.classList.add("visible");
         return;
       }
@@ -686,7 +666,6 @@
       playChannel(prev);
     }
 
-    // Parser de listas M3U / M3U8
     function parseM3U(content) {
       const lines = content.split(/\r?\n/);
       let parsed = [];
@@ -711,11 +690,10 @@
       }
 
       if (!parsed.length) {
-        alert("Nenhum canal válido encontrado no arquivo M3U.");
+        alert("Nenhum canal válido encontrado no ficheiro M3U.");
         return;
       }
 
-      // Vincula URLs aos canais pré-cadastrados (ex: Telecine, HBO) e adiciona os novos
       parsed.forEach(item => {
         const existing = channels.find(c => c.name.toLowerCase() === item.name.toLowerCase());
         if (existing) {
@@ -741,7 +719,7 @@
       const r = raw.toLowerCase();
       if (r.includes("aberto") || r.includes("tv")) return "Canais Abertos";
       if (r.includes("filme") || r.includes("cine") || r.includes("hbo") || r.includes("série")) return "Filmes & Séries";
-      if (r.includes("esport") || r.includes("sport") || r.includes("futebol")) return "Esportes";
+      if (r.includes("esport") || r.includes("sport") || r.includes("futebol")) return "Desportos";
       if (r.includes("notic") || r.includes("news")) return "Notícias";
       if (r.includes("infantil") || r.includes("kids") || r.includes("desenho")) return "Infantil";
       return "Variedades";
@@ -749,13 +727,13 @@
 
     async function loadM3UFromUrl() {
       const url = document.getElementById("m3uUrlInput").value.trim();
-      if (!url) return alert("Cole a URL da lista M3U primeiro.");
+      if (!url) return alert("Cola o URL da lista M3U primeiro.");
       try {
         const res = await fetch(url);
         const text = await res.text();
         parseM3U(text);
       } catch (e) {
-        alert("Erro ao baixar a lista (verifique a URL ou tente importar o arquivo .m3u salvo na TV Box).");
+        alert("Erro ao transferir a lista (verifica o URL ou tenta importar o ficheiro .m3u guardado na TV Box).");
       }
     }
 
@@ -771,7 +749,7 @@
       const host = document.getElementById("xtreamHost").value.trim().replace(/\/$/, "");
       const user = document.getElementById("xtreamUser").value.trim();
       const pass = document.getElementById("xtreamPass").value.trim();
-      if (!host || !user || !pass) return alert("Preencha Servidor, Usuário e Senha.");
+      if (!host || !user || !pass) return alert("Preenche Servidor, Utilizador e Palavra-passe.");
 
       const m3uUrl = `${host}/get.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&type=m3u_plus&output=m3u8`;
       document.getElementById("m3uUrlInput").value = m3uUrl;
@@ -784,12 +762,12 @@
         const text = await res.text();
         parseM3U(text);
       } catch (e) {
-        alert("Não foi possível sincronizar agora. Verifique a conexão de internet da TV Box.");
+        alert("Não foi possível sincronizar agora. Verifica a ligação à internet da TV Box.");
       }
     }
 
     function openEditModal() {
-      if (!currentChannel) return alert("Selecione um canal na lista primeiro.");
+      if (!currentChannel) return alert("Seleciona um canal na lista primeiro.");
       document.getElementById("modalChannelName").textContent = `Editar: ${currentChannel.name}`;
       document.getElementById("modalUrlInput").value = currentChannel.url || "";
       document.getElementById("editModal").classList.add("open");
@@ -817,7 +795,6 @@
       }
     }
 
-    // Atalhos de Controle Remoto (TV Box D-Pad)
     document.addEventListener("keydown", e => {
       if (document.activeElement.tagName === "INPUT") return;
       if (e.key === "ChannelUp" || e.key === "PageUp") nextChannel();
@@ -825,7 +802,6 @@
       if (e.key === "f" || e.key === "F") toggleFullscreen();
     });
 
-    // Registro PWA (Manifest + Service Worker embutidos)
     const manifest = {
       name: "UniTV Web Player PWA",
       short_name: "UniTV",
@@ -840,7 +816,6 @@
     link.href = URL.createObjectURL(manifestBlob);
     document.head.appendChild(link);
 
-    // Inicialização
     renderCategories();
     renderChannels();
     playChannel(channels[0]);
