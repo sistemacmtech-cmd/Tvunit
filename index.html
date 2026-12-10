@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
@@ -9,7 +10,6 @@
   <meta name="apple-mobile-web-app-title" content="UniTV PWA" />
   <title>UniTV Web Player PWA — TV Box Edition</title>
 
-  <!-- HLS.js para reprodução de fluxos .m3u8 em navegadores Android/TV Box -->
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
 
   <style>
@@ -21,6 +21,7 @@
       --accent: #00a8ff;
       --green: #10b981;
       --amber: #f59e0b;
+      --red: #ef4444;
       --text-main: #f1f5f9;
       --text-muted: #94a3b8;
       --border: #1e293b;
@@ -226,6 +227,15 @@
       min-width: 28px;
     }
 
+    .ch-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+      object-fit: contain;
+      background: #070a12;
+      flex-shrink: 0;
+    }
+
     .ch-info {
       overflow: hidden;
     }
@@ -291,7 +301,7 @@
     .video-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(5, 7, 13, 0.88);
+      background: rgba(5, 7, 13, 0.9);
       display: none;
       flex-direction: column;
       align-items: center;
@@ -334,6 +344,21 @@
       flex-wrap: wrap;
     }
 
+    .status-banner {
+      margin: 14px 20px 0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      display: none;
+    }
+
+    .status-banner.show {
+      display: block;
+    }
+
     .config-panel {
       padding: 16px 20px;
       display: grid;
@@ -362,7 +387,8 @@
       line-height: 1.4;
     }
 
-    .card input {
+    .card input,
+    .card select {
       width: 100%;
       background: #080d18;
       border: 1px solid var(--border);
@@ -436,7 +462,7 @@
         <video id="videoPlayer" controls playsinline autoplay></video>
         <div class="video-overlay" id="videoOverlay">
           <h2 id="overlayTitle">Canal sem sinal configurado</h2>
-          <p id="overlayDesc" style="max-width: 460px; color: #cbd5e1; font-size: 0.92rem;">
+          <p id="overlayDesc" style="max-width: 500px; color: #cbd5e1; font-size: 0.92rem;">
             Este canal faz parte da grelha UniTV e precisa da tua lista M3U ou ligação .m3u8 para reproduzir.
           </p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
@@ -458,11 +484,17 @@
         </div>
       </div>
 
+      <div class="status-banner" id="statusBanner"></div>
+
       <div class="config-panel">
         <div class="card">
           <h3>1. Importar Lista M3U / M3U8</h3>
-          <p>Cola o URL da tua lista IPTV para preencher automaticamente os canais Telecine, HBO, Desportos e Abertos.</p>
+          <p>Cola o URL da tua lista ou escolhe um ficheiro .m3u/.m3u8. Suporta atributos tvg-name, group-title e tvg-logo.</p>
           <input type="text" id="m3uUrlInput" class="focusable" placeholder="http://servidor.com/get.php?username=..." />
+          <select id="importMode" class="focusable">
+            <option value="merge">Modo: Mesclar com a grelha atual</option>
+            <option value="replace">Modo: Substituir grelha pela lista M3U</option>
+          </select>
           <div style="display:flex; gap:8px;">
             <button class="btn btn-primary focusable" onclick="loadM3UFromUrl()">Carregar URL</button>
             <label class="btn focusable" style="cursor:pointer;">
@@ -489,7 +521,7 @@
   <div class="modal-backdrop" id="editModal">
     <div class="modal">
       <h3 id="modalChannelName">Editar Link do Canal</h3>
-      <p style="font-size:0.85rem; color:#94a3b8;">Cola abaixo o endereço direto (.m3u8 ou .mp4) para guardar neste canal:</p>
+      <p style="font-size:0.85rem; color:#94a3b8;">Cola abaixo o endereço direto (.m3u8, .mp4 ou stream compatível) para guardar neste canal:</p>
       <input type="text" id="modalUrlInput" class="focusable" placeholder="https://exemplo.com/stream/index.m3u8" />
       <div style="display:flex; justify-content:flex-end; gap:10px;">
         <button class="btn focusable" onclick="closeEditModal()">Cancelar</button>
@@ -500,62 +532,70 @@
 
   <script>
     const DEFAULT_CHANNELS = [
-      { id: 1, num: "01", name: "TV Brasil", category: "Canais Abertos", url: "https://tvbrasil-stream.ebc.com.br/index.m3u8" },
-      { id: 2, num: "02", name: "Record News", category: "Canais Abertos", url: "https://stream.ads.ottera.tv/playlist.m3u8?network_id=2116" },
-      { id: 3, num: "03", name: "CNN Brasil", category: "Notícias", url: "https://streaming.cnnbrasil.com.br/cnnbrasil/cnnbrasil/playlist.m3u8" },
-      { id: 4, num: "04", name: "Jovem Pan News", category: "Notícias", url: "https://d6yfbj4xxtrod.cloudfront.net/out/v1/7836eb391ec24452b149f3dc6df15222/index.m3u8" },
-      { id: 5, num: "05", name: "TV Câmara", category: "Canais Abertos", url: "https://stream3.camara.gov.br/tv1/manifest.m3u8" },
-      { id: 6, num: "06", name: "TV Senado", category: "Canais Abertos", url: "https://cdn-canal-senado.akamaized.net/hls/live/2027676/tvsenado/master.m3u8" },
-      { id: 7, num: "07", name: "TV Escola", category: "Canais Abertos", url: "https://tvescola.stream.tvescola.org.br/live/tvescola/playlist.m3u8" },
-      { id: 8, num: "08", name: "SBT Interior", category: "Canais Abertos", url: "https://cdn.jmvstream.com/w/LVW-10801/LVW10801_XUG4R72169/playlist.m3u8" },
-      { id: 9, num: "09", name: "TV Aratu (SBT)", category: "Canais Abertos", url: "https://cdn.jmvstream.com/w/LVW-8379/LVW8379_rIq6ZYiIiA/playlist.m3u8" },
-      { id: 10, num: "10", name: "RedeTV! ES", category: "Canais Abertos", url: "https://cdn.jmvstream.com/w/LVW-9715/LVW9715_12B26T62tm/playlist.m3u8" },
-      { id: 11, num: "11", name: "Red Bull TV", category: "Desportos", url: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8" },
-      { id: 12, num: "12", name: "NASA TV", category: "Variedades", url: "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8" },
+      { id: 1, num: "01", name: "TV Brasil", category: "Canais Abertos", logo: "", url: "https://tvbrasil-stream.ebc.com.br/index.m3u8" },
+      { id: 2, num: "02", name: "Record News", category: "Canais Abertos", logo: "", url: "https://stream.ads.ottera.tv/playlist.m3u8?network_id=2116" },
+      { id: 3, num: "03", name: "CNN Brasil", category: "Notícias", logo: "", url: "https://streaming.cnnbrasil.com.br/cnnbrasil/cnnbrasil/playlist.m3u8" },
+      { id: 4, num: "04", name: "Jovem Pan News", category: "Notícias", logo: "", url: "https://d6yfbj4xxtrod.cloudfront.net/out/v1/7836eb391ec24452b149f3dc6df15222/index.m3u8" },
+      { id: 5, num: "05", name: "TV Câmara", category: "Canais Abertos", logo: "", url: "https://stream3.camara.gov.br/tv1/manifest.m3u8" },
+      { id: 6, num: "06", name: "TV Senado", category: "Canais Abertos", logo: "", url: "https://cdn-canal-senado.akamaized.net/hls/live/2027676/tvsenado/master.m3u8" },
+      { id: 7, num: "07", name: "TV Escola", category: "Canais Abertos", logo: "", url: "https://tvescola.stream.tvescola.org.br/live/tvescola/playlist.m3u8" },
+      { id: 8, num: "08", name: "SBT Interior", category: "Canais Abertos", logo: "", url: "https://cdn.jmvstream.com/w/LVW-10801/LVW10801_XUG4R72169/playlist.m3u8" },
+      { id: 9, num: "09", name: "TV Aratu (SBT)", category: "Canais Abertos", logo: "", url: "https://cdn.jmvstream.com/w/LVW-8379/LVW8379_rIq6ZYiIiA/playlist.m3u8" },
+      { id: 10, num: "10", name: "RedeTV! ES", category: "Canais Abertos", logo: "", url: "https://cdn.jmvstream.com/w/LVW-9715/LVW9715_12B26T62tm/playlist.m3u8" },
+      { id: 11, num: "11", name: "Red Bull TV", category: "Desportos", logo: "", url: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8" },
+      { id: 12, num: "12", name: "NASA TV", category: "Variedades", logo: "", url: "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8" },
 
-      { id: 101, num: "101", name: "Telecine Premium", category: "Filmes & Séries", url: "" },
-      { id: 102, num: "102", name: "Telecine Action", category: "Filmes & Séries", url: "" },
-      { id: 103, num: "103", name: "Telecine Touch", category: "Filmes & Séries", url: "" },
-      { id: 104, num: "104", name: "Telecine Fun", category: "Filmes & Séries", url: "" },
-      { id: 105, num: "105", name: "Telecine Pipoca", category: "Filmes & Séries", url: "" },
-      { id: 106, num: "106", name: "Telecine Cult", category: "Filmes & Séries", url: "" },
-      { id: 107, num: "107", name: "HBO", category: "Filmes & Séries", url: "" },
-      { id: 108, num: "108", name: "HBO 2", category: "Filmes & Séries", url: "" },
-      { id: 109, num: "109", name: "Megapix", category: "Filmes & Séries", url: "" },
-      { id: 110, num: "110", name: "Warner Channel", category: "Filmes & Séries", url: "" },
-      { id: 111, num: "111", name: "TNT", category: "Filmes & Séries", url: "" },
-      { id: 112, num: "112", name: "Space", category: "Filmes & Séries", url: "" },
+      { id: 101, num: "101", name: "Telecine Premium", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 102, num: "102", name: "Telecine Action", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 103, num: "103", name: "Telecine Touch", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 104, num: "104", name: "Telecine Fun", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 105, num: "105", name: "Telecine Pipoca", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 106, num: "106", name: "Telecine Cult", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 107, num: "107", name: "HBO", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 108, num: "108", name: "HBO 2", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 109, num: "109", name: "Megapix", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 110, num: "110", name: "Warner Channel", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 111, num: "111", name: "TNT", category: "Filmes & Séries", logo: "", url: "" },
+      { id: 112, num: "112", name: "Space", category: "Filmes & Séries", logo: "", url: "" },
 
-      { id: 201, num: "201", name: "SporTV", category: "Desportos", url: "" },
-      { id: 202, num: "202", name: "SporTV 2", category: "Desportos", url: "" },
-      { id: 203, num: "203", name: "ESPN", category: "Desportos", url: "" },
-      { id: 204, num: "204", name: "Premiere Clubes", category: "Desportos", url: "" },
-      { id: 205, num: "205", name: "Combate", category: "Desportos", url: "" },
+      { id: 201, num: "201", name: "SporTV", category: "Desportos", logo: "", url: "" },
+      { id: 202, num: "202", name: "SporTV 2", category: "Desportos", logo: "", url: "" },
+      { id: 203, num: "203", name: "ESPN", category: "Desportos", logo: "", url: "" },
+      { id: 204, num: "204", name: "Premiere Clubes", category: "Desportos", logo: "", url: "" },
+      { id: 205, num: "205", name: "Combate", category: "Desportos", logo: "", url: "" },
 
-      { id: 301, num: "301", name: "Cartoon Network", category: "Infantil", url: "" },
-      { id: 302, num: "302", name: "Discovery Kids", category: "Infantil", url: "" },
-      { id: 303, num: "303", name: "Gloob", category: "Infantil", url: "" },
-      { id: 401, num: "401", name: "Discovery Channel", category: "Variedades", url: "" },
-      { id: 402, num: "402", name: "Multishow", category: "Variedades", url: "" }
+      { id: 301, num: "301", name: "Cartoon Network", category: "Infantil", logo: "", url: "" },
+      { id: 302, num: "302", name: "Discovery Kids", category: "Infantil", logo: "", url: "" },
+      { id: 303, num: "303", name: "Gloob", category: "Infantil", logo: "", url: "" },
+      { id: 401, num: "401", name: "Discovery Channel", category: "Variedades", logo: "", url: "" },
+      { id: 402, num: "402", name: "Multishow", category: "Variedades", logo: "", url: "" }
     ];
 
-    let channels = JSON.parse(localStorage.getItem("unitv_channels_v3")) || DEFAULT_CHANNELS;
+    let channels = JSON.parse(localStorage.getItem("unitv_channels_v4")) || DEFAULT_CHANNELS;
     let selectedCategory = "Todos";
     let currentChannel = null;
     let hls = null;
 
     const videoEl = document.getElementById("videoPlayer");
     const overlayEl = document.getElementById("videoOverlay");
+    const statusBanner = document.getElementById("statusBanner");
+
+    function setBanner(msg) {
+      statusBanner.textContent = msg;
+      statusBanner.classList.add("show");
+    }
 
     function saveChannels() {
-      localStorage.setItem("unitv_channels_v3", JSON.stringify(channels));
+      localStorage.setItem("unitv_channels_v4", JSON.stringify(channels));
     }
 
     function renderCategories() {
       const catContainer = document.getElementById("categoryList");
-      const categories = ["Todos", "Canais Abertos", "Filmes & Séries", "Desportos", "Notícias", "Infantil", "Variedades"];
-      catContainer.innerHTML = "";
+      const baseCats = ["Todos", "Canais Abertos", "Filmes & Séries", "Desportos", "Notícias", "Infantil", "Variedades"];
+      const extraCats = [...new Set(channels.map(c => c.category).filter(c => !baseCats.includes(c)))];
+      const categories = [...baseCats, ...extraCats];
 
+      catContainer.innerHTML = "";
       categories.forEach(cat => {
         const count = cat === "Todos"
           ? channels.length
@@ -588,10 +628,14 @@
         const item = document.createElement("button");
         item.className = `channel-item focusable ${currentChannel && currentChannel.id === ch.id ? "playing" : ""}`;
         const hasUrl = Boolean(ch.url && ch.url.trim() !== "");
+        const logoHtml = ch.logo
+          ? `<img class="ch-logo" src="${ch.logo}" alt="" onerror="this.style.display='none'" />`
+          : "";
 
         item.innerHTML = `
           <div class="ch-left">
             <span class="ch-num">${ch.num}</span>
+            ${logoHtml}
             <div class="ch-info">
               <div class="ch-name">${ch.name}</div>
               <div class="ch-cat">${ch.category}</div>
@@ -603,6 +647,20 @@
         `;
         item.onclick = () => playChannel(ch);
         listEl.appendChild(item);
+      });
+    }
+
+    function checkMixedContent(url) {
+      return window.location.protocol === "https:" && url.trim().toLowerCase().startsWith("http://");
+    }
+
+    function playDirectNative(url, channelName) {
+      videoEl.src = url;
+      videoEl.play().catch(() => {
+        document.getElementById("overlayTitle").textContent = `Não foi possível reproduzir ${channelName}`;
+        document.getElementById("overlayDesc").textContent =
+          "O fluxo pode estar offline, exigir autenticação ou usar um codec não suportado pelo navegador da TV Box.";
+        overlayEl.classList.add("visible");
       });
     }
 
@@ -618,6 +676,19 @@
         videoEl.pause();
         videoEl.removeAttribute("src");
         document.getElementById("overlayTitle").textContent = `${channel.name} — A aguardar lista M3U`;
+        document.getElementById("overlayDesc").textContent =
+          "Importa uma lista M3U/M3U8 ou cola um link direto deste canal para reproduzir.";
+        overlayEl.classList.add("visible");
+        return;
+      }
+
+      if (checkMixedContent(channel.url)) {
+        if (hls) { hls.destroy(); hls = null; }
+        videoEl.pause();
+        videoEl.removeAttribute("src");
+        document.getElementById("overlayTitle").textContent = "Bloqueio HTTPS vs. HTTP (Mixed Content)";
+        document.getElementById("overlayDesc").textContent =
+          "Esta página está em HTTPS, mas o canal usa HTTP. Abre o ficheiro HTML localmente ou usa uma ligação HTTPS.";
         overlayEl.classList.add("visible");
         return;
       }
@@ -629,7 +700,9 @@
         hls = null;
       }
 
-      if (Hls.isSupported() && channel.url.includes(".m3u8")) {
+      const isHls = channel.url.toLowerCase().includes(".m3u8") || channel.url.toLowerCase().includes("/hls/");
+
+      if (Hls.isSupported() && isHls) {
         hls = new Hls({
           maxBufferLength: 15,
           maxMaxBufferLength: 30,
@@ -642,77 +715,122 @@
         });
         hls.on(Hls.Events.ERROR, (event, data) => {
           if (data.fatal) {
-            document.getElementById("overlayTitle").textContent = `Falha ao carregar ${channel.name}`;
-            overlayEl.classList.add("visible");
+            if (hls) { hls.destroy(); hls = null; }
+            playDirectNative(channel.url, channel.name);
           }
         });
       } else {
-        videoEl.src = channel.url;
-        videoEl.play().catch(() => {});
+        playDirectNative(channel.url, channel.name);
       }
     }
 
     function nextChannel() {
       if (!channels.length) return;
       const idx = currentChannel ? channels.findIndex(c => c.id === currentChannel.id) : -1;
-      const next = channels[(idx + 1) % channels.length];
-      playChannel(next);
+      playChannel(channels[(idx + 1) % channels.length]);
     }
 
     function prevChannel() {
       if (!channels.length) return;
       const idx = currentChannel ? channels.findIndex(c => c.id === currentChannel.id) : 0;
-      const prev = channels[(idx - 1 + channels.length) % channels.length];
-      playChannel(prev);
+      playChannel(channels[(idx - 1 + channels.length) % channels.length]);
     }
 
-    function parseM3U(content) {
+    function extractAttr(extinfLine, attrName) {
+      const regex = new RegExp(`${attrName}="([^"]*)"`, "i");
+      const match = extinfLine.match(regex);
+      return match && match[1] ? match[1].trim() : "";
+    }
+
+    function parseM3U(content, mode = "merge") {
       const lines = content.split(/\r?\n/);
-      let parsed = [];
-      let currentName = "";
-      let currentGroup = "Variedades";
+      const parsed = [];
+      let pendingMeta = null;
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim();
+        if (!line) continue;
+
         if (line.startsWith("#EXTINF:")) {
-          const groupMatch = line.match(/group-title="([^"]*)"/i);
-          if (groupMatch && groupMatch[1]) {
-            currentGroup = mapCategory(groupMatch[1]);
-          }
+          const groupTitle = extractAttr(line, "group-title");
+          const tvgName = extractAttr(line, "tvg-name");
+          const tvgLogo = extractAttr(line, "tvg-logo");
           const commaIndex = line.lastIndexOf(",");
-          currentName = commaIndex !== -1 ? line.substring(commaIndex + 1).trim() : "Canal IPTV";
-        } else if (line && !line.startsWith("#")) {
-          if (currentName) {
-            parsed.push({ name: currentName, category: currentGroup, url: line });
-            currentName = "";
+          const titleAfterComma = commaIndex !== -1 ? line.substring(commaIndex + 1).trim() : "";
+          const name = titleAfterComma || tvgName || "Canal IPTV";
+
+          pendingMeta = {
+            name,
+            category: groupTitle ? mapCategory(groupTitle) : "Variedades",
+            logo: tvgLogo
+          };
+        } else if (line.startsWith("#")) {
+          // Ignora #EXTM3U, #EXTVLCOPT, #EXTHTTP, #KODIPROP e comentários
+          continue;
+        } else {
+          if (pendingMeta) {
+            parsed.push({
+              name: pendingMeta.name,
+              category: pendingMeta.category,
+              logo: pendingMeta.logo,
+              url: line
+            });
+            pendingMeta = null;
+          } else if (/^https?:\/\//i.test(line)) {
+            parsed.push({
+              name: `Stream ${parsed.length + 1}`,
+              category: "Variedades",
+              logo: "",
+              url: line
+            });
           }
         }
       }
 
       if (!parsed.length) {
-        alert("Nenhum canal válido encontrado no ficheiro M3U.");
+        setBanner("Nenhum canal válido encontrado na lista M3U.");
         return;
       }
 
-      parsed.forEach(item => {
-        const existing = channels.find(c => c.name.toLowerCase() === item.name.toLowerCase());
-        if (existing) {
-          existing.url = item.url;
-        } else {
-          channels.push({
-            id: Date.now() + Math.random(),
-            num: String(channels.length + 1).padStart(3, "0"),
-            name: item.name,
-            category: item.category,
-            url: item.url
-          });
-        }
-      });
+      let updatedCount = 0;
+      let addedCount = 0;
+
+      if (mode === "replace") {
+        channels = parsed.map((item, index) => ({
+          id: Date.now() + index,
+          num: String(index + 1).padStart(3, "0"),
+          name: item.name,
+          category: item.category,
+          logo: item.logo,
+          url: item.url
+        }));
+        addedCount = parsed.length;
+      } else {
+        parsed.forEach(item => {
+          const existing = channels.find(c => c.name.toLowerCase() === item.name.toLowerCase());
+          if (existing) {
+            existing.url = item.url;
+            if (item.logo) existing.logo = item.logo;
+            if (item.category && item.category !== "Variedades") existing.category = item.category;
+            updatedCount++;
+          } else {
+            channels.push({
+              id: Date.now() + Math.random(),
+              num: String(channels.length + 1).padStart(3, "0"),
+              name: item.name,
+              category: item.category,
+              logo: item.logo,
+              url: item.url
+            });
+            addedCount++;
+          }
+        });
+      }
 
       saveChannels();
       renderCategories();
       renderChannels();
-      alert(`${parsed.length} canais importados com sucesso!`);
+      setBanner(`Lista processada: ${parsed.length} canais lidos (${updatedCount} atualizados, ${addedCount} adicionados).`);
     }
 
     function mapCategory(raw) {
@@ -722,26 +840,36 @@
       if (r.includes("esport") || r.includes("sport") || r.includes("futebol")) return "Desportos";
       if (r.includes("notic") || r.includes("news")) return "Notícias";
       if (r.includes("infantil") || r.includes("kids") || r.includes("desenho")) return "Infantil";
-      return "Variedades";
+      return raw.trim() || "Variedades";
     }
 
     async function loadM3UFromUrl() {
       const url = document.getElementById("m3uUrlInput").value.trim();
-      if (!url) return alert("Cola o URL da lista M3U primeiro.");
+      const mode = document.getElementById("importMode").value;
+      if (!url) {
+        setBanner("Cola o URL da lista M3U antes de carregar.");
+        return;
+      }
+      if (checkMixedContent(url)) {
+        setBanner("Bloqueio HTTPS/HTTP: a lista está em HTTP numa página HTTPS. Abre o HTML localmente ou usa o ficheiro .m3u.");
+        return;
+      }
       try {
         const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
-        parseM3U(text);
+        parseM3U(text, mode);
       } catch (e) {
-        alert("Erro ao transferir a lista (verifica o URL ou tenta importar o ficheiro .m3u guardado na TV Box).");
+        setBanner("Falha ao transferir o URL M3U (possível bloqueio CORS ou servidor offline). Guarda o .m3u e usa 'Ficheiro .M3U'.");
       }
     }
 
     function loadM3UFromFile(event) {
       const file = event.target.files[0];
+      const mode = document.getElementById("importMode").value;
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => parseM3U(e.target.result);
+      reader.onload = e => parseM3U(e.target.result, mode);
       reader.readAsText(file);
     }
 
@@ -749,7 +877,10 @@
       const host = document.getElementById("xtreamHost").value.trim().replace(/\/$/, "");
       const user = document.getElementById("xtreamUser").value.trim();
       const pass = document.getElementById("xtreamPass").value.trim();
-      if (!host || !user || !pass) return alert("Preenche Servidor, Utilizador e Palavra-passe.");
+      if (!host || !user || !pass) {
+        setBanner("Preenche Servidor, Utilizador e Palavra-passe.");
+        return;
+      }
 
       const m3uUrl = `${host}/get.php?username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}&type=m3u_plus&output=m3u8`;
       document.getElementById("m3uUrlInput").value = m3uUrl;
@@ -757,17 +888,22 @@
     }
 
     async function syncPublicBrazilChannels() {
+      const mode = document.getElementById("importMode").value;
       try {
         const res = await fetch("https://iptv-org.github.io/iptv/countries/br.m3u");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
-        parseM3U(text);
+        parseM3U(text, mode);
       } catch (e) {
-        alert("Não foi possível sincronizar agora. Verifica a ligação à internet da TV Box.");
+        setBanner("Não foi possível sincronizar agora. Verifica a ligação à internet da TV Box.");
       }
     }
 
     function openEditModal() {
-      if (!currentChannel) return alert("Seleciona um canal na lista primeiro.");
+      if (!currentChannel) {
+        setBanner("Seleciona um canal na lista primeiro.");
+        return;
+      }
       document.getElementById("modalChannelName").textContent = `Editar: ${currentChannel.name}`;
       document.getElementById("modalUrlInput").value = currentChannel.url || "";
       document.getElementById("editModal").classList.add("open");
@@ -796,7 +932,7 @@
     }
 
     document.addEventListener("keydown", e => {
-      if (document.activeElement.tagName === "INPUT") return;
+      if (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "SELECT") return;
       if (e.key === "ChannelUp" || e.key === "PageUp") nextChannel();
       if (e.key === "ChannelDown" || e.key === "PageDown") prevChannel();
       if (e.key === "f" || e.key === "F") toggleFullscreen();
@@ -822,4 +958,3 @@
   </script>
 </body>
 </html>
-
