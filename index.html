@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -53,13 +53,13 @@
     }
 
     header {
-      height: 58px;
+      min-height: 58px;
       background: #090e1a;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 20px;
+      padding: 8px 20px;
       flex-shrink: 0;
       gap: 10px;
       flex-wrap: wrap;
@@ -287,7 +287,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      max-height: 62vh;
+      max-height: 58vh;
       background: #000;
       display: flex;
       align-items: center;
@@ -303,7 +303,7 @@
     .video-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(5, 7, 13, 0.9);
+      background: rgba(5, 7, 13, 0.92);
       display: none;
       flex-direction: column;
       align-items: center;
@@ -362,7 +362,7 @@
     }
 
     .config-panel {
-      padding: 16px 20px;
+      padding: 16px 20px 8px;
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 14px;
@@ -383,10 +383,21 @@
       color: var(--accent);
     }
 
-    .card p {
-      font-size: 0.8rem;
+    .card p, .card li {
+      font-size: 0.82rem;
       color: var(--text-muted);
-      line-height: 1.4;
+      line-height: 1.5;
+    }
+
+    .card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .card strong {
+      color: var(--text-main);
     }
 
     .card input,
@@ -398,6 +409,11 @@
       padding: 8px 10px;
       border-radius: 6px;
       font-size: 0.85rem;
+    }
+
+    .security-notice {
+      margin: 8px 20px 24px;
+      border-left: 4px solid var(--green);
     }
 
     .modal-backdrop {
@@ -446,8 +462,8 @@
     <div class="header-actions">
       <button class="btn btn-success focusable" onclick="syncPublicBrazilChannels()">🔄 Sincronizar BR (.m3u)</button>
       <button class="btn btn-primary focusable" onclick="syncPublicGlobalIndex()">🌐 Sincronizar Índice M3U</button>
-      <button class="btn focusable" onclick="resetDefaultChannels()">♻️ Restaurar Grelha</button>
-      <button class="btn btn-primary focusable" onclick="toggleFullscreen()">⛶ Ecrã Inteiro</button>
+      <button class="btn focusable" onclick="resetDefaultChannels()">♻️ Restaurar Grade</button>
+      <button class="btn btn-primary focusable" onclick="toggleFullscreen()">⛶ Tela Cheia</button>
     </div>
   </header>
 
@@ -467,7 +483,7 @@
         <div class="video-overlay" id="videoOverlay">
           <h2 id="overlayTitle">Canal sem sinal configurado</h2>
           <p id="overlayDesc" style="max-width: 520px; color: #cbd5e1; font-size: 0.92rem;">
-            Este canal está ativo na grelha, mas ainda não tem um fluxo `.m3u8`/`.mp4` vinculado ou o link atual não respondeu no navegador.
+            Este canal está ativo na grade, mas ainda não possui um fluxo .m3u8/.mp4 vinculado ou o link atual não respondeu no navegador.
           </p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
             <button class="btn btn-primary focusable" onclick="openEditModal()">🔗 Colar Link deste Canal</button>
@@ -478,12 +494,12 @@
 
       <div class="now-playing-bar">
         <div>
-          <div class="np-title" id="currentChannelTitle">Seleciona um canal</div>
-          <div class="np-sub" id="currentChannelSub">Usa as setas do telecomando (▲ ▼) e OK para trocar</div>
+          <div class="np-title" id="currentChannelTitle">Selecione um canal</div>
+          <div class="np-sub" id="currentChannelSub">Use as setas do controle (▲ ▼) e OK para trocar</div>
         </div>
         <div class="player-controls">
           <button class="btn focusable" onclick="prevChannel()">⏮ Anterior</button>
-          <button class="btn focusable" onclick="nextChannel()">⏭ Seguinte</button>
+          <button class="btn focusable" onclick="nextChannel()">⏭ Próximo</button>
           <button class="btn focusable" onclick="openEditModal()">✏️ Editar Link</button>
         </div>
       </div>
@@ -493,16 +509,16 @@
       <div class="config-panel">
         <div class="card">
           <h3>1. Importar Lista M3U / M3U8</h3>
-          <p>Cola o URL da tua lista ou escolhe um ficheiro .m3u/.m3u8. Atualiza canais existentes e adiciona novos.</p>
+          <p>Cole a URL da sua lista ou escolha um arquivo .m3u/.m3u8. Atualiza canais existentes e adiciona novos.</p>
           <input type="text" id="m3uUrlInput" class="focusable" placeholder="https://iptv-org.github.io/iptv/index.m3u" />
           <select id="importMode" class="focusable">
-            <option value="merge">Modo: Mesclar e vincular à grelha atual</option>
-            <option value="replace">Modo: Substituir grelha pela lista M3U</option>
+            <option value="merge">Modo: Mesclar e vincular à grade atual</option>
+            <option value="replace">Modo: Substituir grade pela lista M3U</option>
           </select>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-primary focusable" onclick="loadM3UFromUrl()">Carregar URL</button>
             <label class="btn focusable" style="cursor:pointer;">
-              📁 Ficheiro .M3U
+              📁 Arquivo .M3U
               <input type="file" accept=".m3u,.m3u8" style="display:none;" onchange="loadM3UFromFile(event)" />
             </label>
           </div>
@@ -510,32 +526,52 @@
 
         <div class="card">
           <h3>2. Login Servidor Xtream Codes</h3>
-          <p>Liga diretamente com servidor, utilizador e palavra-passe para importar canais na grelha.</p>
+          <p>Conecte diretamente com servidor, usuário e senha para importar canais na grade.</p>
           <input type="text" id="xtreamHost" class="focusable" placeholder="Servidor (ex: https://tv.servidor.com:8080)" />
           <div style="display:flex; gap:8px;">
-            <input type="text" id="xtreamUser" class="focusable" placeholder="Utilizador" />
-            <input type="password" id="xtreamPass" class="focusable" placeholder="Palavra-passe" />
+            <input type="text" id="xtreamUser" class="focusable" placeholder="Usuário" />
+            <input type="password" id="xtreamPass" class="focusable" placeholder="Senha" />
           </div>
-          <button class="btn btn-success focusable" onclick="connectXtream()">Ligar Servidor</button>
+          <button class="btn btn-success focusable" onclick="connectXtream()">Conectar Servidor</button>
         </div>
       </div>
+
+      <!-- Bloco de Fontes Oficiais e Recomendações de Segurança -->
+      <section class="card security-notice">
+        <h3>🛡️ Fontes Seguras para Instalar Aplicativos no seu Dispositivo</h3>
+        <p>Para evitar instabilidade de códigos temporários no Downloader, dê preferência sempre a fontes verificadas:</p>
+        <ul>
+          <li>
+            <strong>Lojas oficiais:</strong> Google Play Store ou Amazon Appstore, onde os aplicativos passam por análise de segurança e recebem atualizações automáticas.
+          </li>
+          <li>
+            <strong>Repositórios verificados de código aberto:</strong> Plataformas como o F-Droid, voltadas exclusivamente para softwares livres e auditáveis.
+          </li>
+          <li>
+            <strong>Sites oficiais dos próprios desenvolvedores:</strong> Apenas para aplicativos legítimos que disponibilizam seus instaladores diretamente em seus domínios verificados.
+          </li>
+        </ul>
+        <p style="color: #f1f5f9; margin-top: 4px;">
+          Se você estiver procurando alternativas oficiais e gratuitas de TV e streaming que funcionam diretamente na loja do seu aparelho, identifique seu dispositivo (Android TV, TV Box, Fire Stick ou celular) para usar os apps nativos compatíveis.
+        </p>
+      </section>
     </main>
   </div>
 
   <div class="modal-backdrop" id="editModal">
     <div class="modal">
       <h3 id="modalChannelName">Editar Link do Canal</h3>
-      <p style="font-size:0.85rem; color:#94a3b8;">Cola abaixo o endereço direto (.m3u8, .mp4 ou stream compatível) para guardar neste canal:</p>
+      <p style="font-size:0.85rem; color:#94a3b8;">Cole abaixo o endereço direto (.m3u8, .mp4 ou stream compatível) para salvar neste canal:</p>
       <input type="text" id="modalUrlInput" class="focusable" placeholder="https://exemplo.com/stream/index.m3u8" />
       <div style="display:flex; justify-content:flex-end; gap:10px;">
         <button class="btn focusable" onclick="closeEditModal()">Cancelar</button>
-        <button class="btn btn-primary focusable" onclick="saveChannelUrl()">Guardar e Assistir</button>
+        <button class="btn btn-primary focusable" onclick="saveChannelUrl()">Salvar e Assistir</button>
       </div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = "unitv_channels_v5";
+    const STORAGE_KEY = "unitv_channels_v6";
 
     const DEFAULT_CHANNELS = [
       { id: 1, num: "01", name: "TV Brasil", category: "Canais Abertos", logo: "", url: "https://tvbrasil-stream.ebc.com.br/index.m3u8" },
@@ -548,7 +584,7 @@
       { id: 8, num: "08", name: "SBT Interior", category: "Canais Abertos", logo: "", url: "https://cdn.jmvstream.com/w/LVW-10801/LVW10801_XUG4R72169/playlist.m3u8" },
       { id: 9, num: "09", name: "TV Aratu (SBT)", category: "Canais Abertos", logo: "", url: "https://cdn.jmvstream.com/w/LVW-8379/LVW8379_rIq6ZYiIiA/playlist.m3u8" },
       { id: 10, num: "10", name: "RedeTV! ES", category: "Canais Abertos", logo: "", url: "https://cdn.jmvstream.com/w/LVW-9715/LVW9715_12B26T62tm/playlist.m3u8" },
-      { id: 11, num: "11", name: "Red Bull TV", category: "Desportos", logo: "", url: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8" },
+      { id: 11, num: "11", name: "Red Bull TV", category: "Esportes", logo: "", url: "https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8" },
       { id: 12, num: "12", name: "NASA TV", category: "Variedades", logo: "", url: "https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8" },
 
       { id: 101, num: "101", name: "Telecine Premium", category: "Filmes & Séries", logo: "", url: "" },
@@ -564,11 +600,11 @@
       { id: 111, num: "111", name: "TNT", category: "Filmes & Séries", logo: "", url: "" },
       { id: 112, num: "112", name: "Space", category: "Filmes & Séries", logo: "", url: "" },
 
-      { id: 201, num: "201", name: "SporTV", category: "Desportos", logo: "", url: "" },
-      { id: 202, num: "202", name: "SporTV 2", category: "Desportos", logo: "", url: "" },
-      { id: 203, num: "203", name: "ESPN", category: "Desportos", logo: "", url: "" },
-      { id: 204, num: "204", name: "Premiere Clubes", category: "Desportos", logo: "", url: "" },
-      { id: 205, num: "205", name: "Combate", category: "Desportos", logo: "", url: "" },
+      { id: 201, num: "201", name: "SporTV", category: "Esportes", logo: "", url: "" },
+      { id: 202, num: "202", name: "SporTV 2", category: "Esportes", logo: "", url: "" },
+      { id: 203, num: "203", name: "ESPN", category: "Esportes", logo: "", url: "" },
+      { id: 204, num: "204", name: "Premiere Clubes", category: "Esportes", logo: "", url: "" },
+      { id: 205, num: "205", name: "Combate", category: "Esportes", logo: "", url: "" },
 
       { id: 301, num: "301", name: "Cartoon Network", category: "Infantil", logo: "", url: "" },
       { id: 302, num: "302", name: "Discovery Kids", category: "Infantil", logo: "", url: "" },
@@ -602,12 +638,12 @@
       renderCategories();
       renderChannels();
       playChannel(channels[0]);
-      setBanner("Grelha padrão restaurada com todos os canais ativos.");
+      setBanner("Grade padrão restaurada com todos os canais ativos.");
     }
 
     function renderCategories() {
       const catContainer = document.getElementById("categoryList");
-      const baseCats = ["Todos", "Canais Abertos", "Filmes & Séries", "Desportos", "Notícias", "Infantil", "Variedades"];
+      const baseCats = ["Todos", "Canais Abertos", "Filmes & Séries", "Esportes", "Notícias", "Infantil", "Variedades"];
       const extraCats = [...new Set(channels.map(c => c.category).filter(c => !baseCats.includes(c)))];
       const categories = [...baseCats, ...extraCats];
 
@@ -658,7 +694,7 @@
             </div>
           </div>
           <span class="ch-status ${hasUrl ? "status-live" : "status-ready"}">
-            ${hasUrl ? "EM DIRETO" : "ATIVO"}
+            ${hasUrl ? "AO VIVO" : "ATIVO"}
           </span>
         `;
         item.onclick = () => playChannel(ch);
@@ -704,7 +740,7 @@
         videoEl.removeAttribute("src");
         document.getElementById("overlayTitle").textContent = "Bloqueio HTTPS vs. HTTP (Mixed Content)";
         document.getElementById("overlayDesc").textContent =
-          "Esta página está em HTTPS, mas o canal usa HTTP. Abra o ficheiro HTML localmente ou use uma ligação HTTPS.";
+          "Esta página está em HTTPS, mas o canal usa HTTP. Abra o arquivo HTML localmente ou use uma URL HTTPS.";
         overlayEl.classList.add("visible");
         return;
       }
@@ -852,7 +888,7 @@
       const r = raw.toLowerCase();
       if (r.includes("aberto") || r.includes("tv")) return "Canais Abertos";
       if (r.includes("filme") || r.includes("cine") || r.includes("hbo") || r.includes("série")) return "Filmes & Séries";
-      if (r.includes("esport") || r.includes("sport") || r.includes("futebol")) return "Desportos";
+      if (r.includes("esport") || r.includes("sport") || r.includes("futebol")) return "Esportes";
       if (r.includes("notic") || r.includes("news")) return "Notícias";
       if (r.includes("infantil") || r.includes("kids") || r.includes("desenho")) return "Infantil";
       return raw.trim() || "Variedades";
@@ -861,11 +897,11 @@
     async function fetchAndApplyM3U(url, labelText) {
       const mode = document.getElementById("importMode").value;
       if (checkMixedContent(url)) {
-        setBanner("Bloqueio HTTPS/HTTP: a lista está em HTTP numa página HTTPS. Abre o HTML localmente ou usa o ficheiro .m3u.");
+        setBanner("Bloqueio HTTPS/HTTP: a lista está em HTTP numa página HTTPS. Abra o HTML localmente ou use o arquivo .m3u.");
         return;
       }
       try {
-        setBanner(`A sincronizar ${labelText}...`);
+        setBanner(`Sincronizando ${labelText}...`);
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
@@ -878,7 +914,7 @@
     async function loadM3UFromUrl() {
       const url = document.getElementById("m3uUrlInput").value.trim();
       if (!url) {
-        setBanner("Cola o URL da lista M3U antes de carregar.");
+        setBanner("Cole a URL da lista M3U antes de carregar.");
         return;
       }
       await fetchAndApplyM3U(url, "lista M3U");
@@ -898,7 +934,7 @@
       const user = document.getElementById("xtreamUser").value.trim();
       const pass = document.getElementById("xtreamPass").value.trim();
       if (!host || !user || !pass) {
-        setBanner("Preenche Servidor, Utilizador e Palavra-passe.");
+        setBanner("Preencha Servidor, Usuário e Senha.");
         return;
       }
 
@@ -917,7 +953,7 @@
 
     function openEditModal() {
       if (!currentChannel) {
-        setBanner("Seleciona um canal na lista primeiro.");
+        setBanner("Selecione um canal na lista primeiro.");
         return;
       }
       document.getElementById("modalChannelName").textContent = `Editar: ${currentChannel.name}`;
@@ -954,19 +990,42 @@
       if (e.key === "f" || e.key === "F") toggleFullscreen();
     });
 
+    // Registro dinâmico do Manifesto PWA
     const manifest = {
       name: "UniTV Web Player PWA",
       short_name: "UniTV",
-      start_url: ".",
+      start_url: "./",
       display: "standalone",
       background_color: "#070a12",
-      theme_color: "#00a8ff"
+      theme_color: "#00a8ff",
+      icons: [
+        {
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%2300a8ff'/%3E%3Ctext x='96' y='118' font-size='64' font-family='Arial,sans-serif' font-weight='900' fill='white' text-anchor='middle'%3ETV%3C/text%3E%3C/svg%3E",
+          sizes: "192x192",
+          type: "image/svg+xml"
+        }
+      ]
     };
     const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/json" });
     const link = document.createElement("link");
     link.rel = "manifest";
     link.href = URL.createObjectURL(manifestBlob);
     document.head.appendChild(link);
+
+    // Registro dinâmico do Service Worker (quando servido via HTTPS ou localhost)
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      const swCode = `
+        const CACHE_NAME = "unitv-pwa-v1";
+        self.addEventListener("install", e => self.skipWaiting());
+        self.addEventListener("activate", e => e.waitUntil(clients.claim()));
+        self.addEventListener("fetch", e => {
+          if (e.request.method !== "GET" || e.request.url.includes(".m3u8") || e.request.url.includes(".ts")) return;
+          e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+        });
+      `;
+      const swBlob = new Blob([swCode], { type: "application/javascript" });
+      navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+    }
 
     renderCategories();
     renderChannels();
