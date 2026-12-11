@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
@@ -62,6 +61,8 @@
       justify-content: space-between;
       padding: 0 20px;
       flex-shrink: 0;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .brand {
@@ -85,16 +86,17 @@
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .btn {
       background: var(--bg-card);
       color: var(--text-main);
       border: 1px solid var(--border);
-      padding: 8px 14px;
+      padding: 8px 12px;
       border-radius: 8px;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
@@ -267,10 +269,10 @@
       border: 1px solid rgba(16, 185, 129, 0.35);
     }
 
-    .status-m3u {
-      background: rgba(245, 158, 11, 0.18);
-      color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.35);
+    .status-ready {
+      background: rgba(0, 168, 255, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(0, 168, 255, 0.35);
     }
 
     .player-area {
@@ -442,7 +444,9 @@
       <span>Web Player PWA</span>
     </div>
     <div class="header-actions">
-      <button class="btn btn-success focusable" onclick="syncPublicBrazilChannels()">🔄 Sincronizar Canais BR</button>
+      <button class="btn btn-success focusable" onclick="syncPublicBrazilChannels()">🔄 Sincronizar BR (.m3u)</button>
+      <button class="btn btn-primary focusable" onclick="syncPublicGlobalIndex()">🌐 Sincronizar Índice M3U</button>
+      <button class="btn focusable" onclick="resetDefaultChannels()">♻️ Restaurar Grelha</button>
       <button class="btn btn-primary focusable" onclick="toggleFullscreen()">⛶ Ecrã Inteiro</button>
     </div>
   </header>
@@ -462,12 +466,12 @@
         <video id="videoPlayer" controls playsinline autoplay></video>
         <div class="video-overlay" id="videoOverlay">
           <h2 id="overlayTitle">Canal sem sinal configurado</h2>
-          <p id="overlayDesc" style="max-width: 500px; color: #cbd5e1; font-size: 0.92rem;">
-            Este canal faz parte da grelha UniTV e precisa da tua lista M3U ou ligação .m3u8 para reproduzir.
+          <p id="overlayDesc" style="max-width: 520px; color: #cbd5e1; font-size: 0.92rem;">
+            Este canal está ativo na grelha, mas ainda não tem um fluxo `.m3u8`/`.mp4` vinculado ou o link atual não respondeu no navegador.
           </p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
-            <button class="btn btn-primary focusable" onclick="openEditModal()">🔗 Colar Link .m3u8 deste Canal</button>
-            <button class="btn focusable" onclick="document.getElementById('m3uUrlInput').focus()">📋 Importar Lista M3U</button>
+            <button class="btn btn-primary focusable" onclick="openEditModal()">🔗 Colar Link deste Canal</button>
+            <button class="btn btn-success focusable" onclick="syncPublicBrazilChannels()">🔄 Buscar na Lista BR</button>
           </div>
         </div>
       </div>
@@ -489,13 +493,13 @@
       <div class="config-panel">
         <div class="card">
           <h3>1. Importar Lista M3U / M3U8</h3>
-          <p>Cola o URL da tua lista ou escolhe um ficheiro .m3u/.m3u8. Suporta atributos tvg-name, group-title e tvg-logo.</p>
-          <input type="text" id="m3uUrlInput" class="focusable" placeholder="http://servidor.com/get.php?username=..." />
+          <p>Cola o URL da tua lista ou escolhe um ficheiro .m3u/.m3u8. Atualiza canais existentes e adiciona novos.</p>
+          <input type="text" id="m3uUrlInput" class="focusable" placeholder="https://iptv-org.github.io/iptv/index.m3u" />
           <select id="importMode" class="focusable">
-            <option value="merge">Modo: Mesclar com a grelha atual</option>
+            <option value="merge">Modo: Mesclar e vincular à grelha atual</option>
             <option value="replace">Modo: Substituir grelha pela lista M3U</option>
           </select>
-          <div style="display:flex; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="btn btn-primary focusable" onclick="loadM3UFromUrl()">Carregar URL</button>
             <label class="btn focusable" style="cursor:pointer;">
               📁 Ficheiro .M3U
@@ -506,8 +510,8 @@
 
         <div class="card">
           <h3>2. Login Servidor Xtream Codes</h3>
-          <p>Liga diretamente com servidor, utilizador e palavra-passe compatíveis com TV Box.</p>
-          <input type="text" id="xtreamHost" class="focusable" placeholder="Servidor (ex: http://tv.servidor.com:8080)" />
+          <p>Liga diretamente com servidor, utilizador e palavra-passe para importar canais na grelha.</p>
+          <input type="text" id="xtreamHost" class="focusable" placeholder="Servidor (ex: https://tv.servidor.com:8080)" />
           <div style="display:flex; gap:8px;">
             <input type="text" id="xtreamUser" class="focusable" placeholder="Utilizador" />
             <input type="password" id="xtreamPass" class="focusable" placeholder="Palavra-passe" />
@@ -531,6 +535,8 @@
   </div>
 
   <script>
+    const STORAGE_KEY = "unitv_channels_v5";
+
     const DEFAULT_CHANNELS = [
       { id: 1, num: "01", name: "TV Brasil", category: "Canais Abertos", logo: "", url: "https://tvbrasil-stream.ebc.com.br/index.m3u8" },
       { id: 2, num: "02", name: "Record News", category: "Canais Abertos", logo: "", url: "https://stream.ads.ottera.tv/playlist.m3u8?network_id=2116" },
@@ -571,7 +577,7 @@
       { id: 402, num: "402", name: "Multishow", category: "Variedades", logo: "", url: "" }
     ];
 
-    let channels = JSON.parse(localStorage.getItem("unitv_channels_v4")) || DEFAULT_CHANNELS;
+    let channels = JSON.parse(localStorage.getItem(STORAGE_KEY)) || DEFAULT_CHANNELS.map(c => ({ ...c }));
     let selectedCategory = "Todos";
     let currentChannel = null;
     let hls = null;
@@ -586,7 +592,17 @@
     }
 
     function saveChannels() {
-      localStorage.setItem("unitv_channels_v4", JSON.stringify(channels));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(channels));
+    }
+
+    function resetDefaultChannels() {
+      channels = DEFAULT_CHANNELS.map(c => ({ ...c }));
+      saveChannels();
+      selectedCategory = "Todos";
+      renderCategories();
+      renderChannels();
+      playChannel(channels[0]);
+      setBanner("Grelha padrão restaurada com todos os canais ativos.");
     }
 
     function renderCategories() {
@@ -641,8 +657,8 @@
               <div class="ch-cat">${ch.category}</div>
             </div>
           </div>
-          <span class="ch-status ${hasUrl ? "status-live" : "status-m3u"}">
-            ${hasUrl ? "EM DIRETO" : "M3U"}
+          <span class="ch-status ${hasUrl ? "status-live" : "status-ready"}">
+            ${hasUrl ? "EM DIRETO" : "ATIVO"}
           </span>
         `;
         item.onclick = () => playChannel(ch);
@@ -659,7 +675,7 @@
       videoEl.play().catch(() => {
         document.getElementById("overlayTitle").textContent = `Não foi possível reproduzir ${channelName}`;
         document.getElementById("overlayDesc").textContent =
-          "O fluxo pode estar offline, exigir autenticação ou usar um codec não suportado pelo navegador da TV Box.";
+          "O fluxo pode estar offline, exigir autenticação/lista M3U ou usar codec não suportado no navegador.";
         overlayEl.classList.add("visible");
       });
     }
@@ -675,9 +691,9 @@
         if (hls) { hls.destroy(); hls = null; }
         videoEl.pause();
         videoEl.removeAttribute("src");
-        document.getElementById("overlayTitle").textContent = `${channel.name} — A aguardar lista M3U`;
+        document.getElementById("overlayTitle").textContent = `${channel.name} — Canal Ativo (Sem Fluxo)`;
         document.getElementById("overlayDesc").textContent =
-          "Importa uma lista M3U/M3U8 ou cola um link direto deste canal para reproduzir.";
+          "O canal está liberado na lista. Importe uma lista M3U/Xtream ou cole um link .m3u8/.mp4 para reproduzir.";
         overlayEl.classList.add("visible");
         return;
       }
@@ -688,7 +704,7 @@
         videoEl.removeAttribute("src");
         document.getElementById("overlayTitle").textContent = "Bloqueio HTTPS vs. HTTP (Mixed Content)";
         document.getElementById("overlayDesc").textContent =
-          "Esta página está em HTTPS, mas o canal usa HTTP. Abre o ficheiro HTML localmente ou usa uma ligação HTTPS.";
+          "Esta página está em HTTPS, mas o canal usa HTTP. Abra o ficheiro HTML localmente ou use uma ligação HTTPS.";
         overlayEl.classList.add("visible");
         return;
       }
@@ -765,7 +781,6 @@
             logo: tvgLogo
           };
         } else if (line.startsWith("#")) {
-          // Ignora #EXTM3U, #EXTVLCOPT, #EXTHTTP, #KODIPROP e comentários
           continue;
         } else {
           if (pendingMeta) {
@@ -843,25 +858,30 @@
       return raw.trim() || "Variedades";
     }
 
-    async function loadM3UFromUrl() {
-      const url = document.getElementById("m3uUrlInput").value.trim();
+    async function fetchAndApplyM3U(url, labelText) {
       const mode = document.getElementById("importMode").value;
-      if (!url) {
-        setBanner("Cola o URL da lista M3U antes de carregar.");
-        return;
-      }
       if (checkMixedContent(url)) {
         setBanner("Bloqueio HTTPS/HTTP: a lista está em HTTP numa página HTTPS. Abre o HTML localmente ou usa o ficheiro .m3u.");
         return;
       }
       try {
+        setBanner(`A sincronizar ${labelText}...`);
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
         parseM3U(text, mode);
       } catch (e) {
-        setBanner("Falha ao transferir o URL M3U (possível bloqueio CORS ou servidor offline). Guarda o .m3u e usa 'Ficheiro .M3U'.");
+        setBanner(`Falha ao carregar ${labelText} (possível bloqueio CORS ou rede indisponível).`);
       }
+    }
+
+    async function loadM3UFromUrl() {
+      const url = document.getElementById("m3uUrlInput").value.trim();
+      if (!url) {
+        setBanner("Cola o URL da lista M3U antes de carregar.");
+        return;
+      }
+      await fetchAndApplyM3U(url, "lista M3U");
     }
 
     function loadM3UFromFile(event) {
@@ -888,15 +908,11 @@
     }
 
     async function syncPublicBrazilChannels() {
-      const mode = document.getElementById("importMode").value;
-      try {
-        const res = await fetch("https://iptv-org.github.io/iptv/countries/br.m3u");
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const text = await res.text();
-        parseM3U(text, mode);
-      } catch (e) {
-        setBanner("Não foi possível sincronizar agora. Verifica a ligação à internet da TV Box.");
-      }
+      await fetchAndApplyM3U("https://iptv-org.github.io/iptv/countries/br.m3u", "lista Brasil (br.m3u)");
+    }
+
+    async function syncPublicGlobalIndex() {
+      await fetchAndApplyM3U("https://iptv-org.github.io/iptv/index.m3u", "índice global (index.m3u)");
     }
 
     function openEditModal() {
@@ -958,3 +974,4 @@
   </script>
 </body>
 </html>
+
